@@ -11,7 +11,7 @@ Usenet-Verbindungen werden standardmäßig über **SSL/TLS (Port 563)** aufgebau
 | Kriterium | Direktanbindung (Ohne VPN) | Mit VPN (Gluetun-Tunneling) |
 | :--- | :--- | :--- |
 | **Verschlüsselung** | **SSL/TLS (Port 563)** direkt zum Usenet-Server. | Doppelte Verschlüsselung: **WireGuard/OpenVPN** + SSL/TLS. |
-| **Download-Performance** | **100 % native Leitungsgeschwindigkeit**, keine MTU-Reduktion (1500), 0 % CPU-Overhead. Skaliert auf schnellen Servern bis **360+ MB/s (~3 Gbit/s)**. | Durch WireGuard-Kryptografie gedeckelt bei ca. **90–95 MB/s (Einbuße um 60–75 %)** gegenüber ungetunneltem SSL. |
+| **Download-Performance** | **100 % native Leitungsgeschwindigkeit**, keine MTU-Reduktion (1500), 0 % CPU-Overhead. Skaliert auf schnellen Servern bis **360+ MB/s (~3 Gbit/s)**. | Im Test (6 vCPU, WireGuard über einen kommerziellen VPN-Server) ca. **93 MB/s** statt 233–363 MB/s direkt (**rund 60–74 % weniger**). Das Limit hängt vor allem von VPN-Anbieter und -Server ab; an einer normalen Heimleitung (≤ 1 Gbit/s) fällt der Unterschied oft kaum ins Gewicht. |
 | **Kosten** | **0 €** (kein VPN-Abonnement erforderlich). | Kosten für einen VPN-Anbieter (z. B. Mullvad, ProtonVPN). |
 | **Sichtbarkeit gegenüber ISP** | ISP sieht Datenaustausch mit News-Server-IP (Inhalte & Dateinamen bleiben unsichtbar). | ISP sieht ausschließlich verschlüsselten UDP-Traffic zum VPN-Server. |
 | **Schutz vor ISP-Drosselung** | Abhängig vom ISP; einige Anbieter drosseln Usenet-Traffic in Stoßzeiten. | Wirksam: ISP kann Usenet-Pakete nicht identifizieren oder drosseln. |
@@ -44,20 +44,24 @@ Wenn du dich für den Betrieb mit VPN entschieden hast, binden wir den Container
 
 ---
 
-### Gluetun-Verzeichnis vorbereiten
+### Projektverzeichnis & `.env` vorbereiten
 
-Bevor wir den Dienst in der `docker-compose.yml` definieren, erstellen wir einen Ordner auf deinem Host-System, in dem die Container ihre Konfigurationsdateien ablegen:
+Bevor wir den Dienst in der `docker-compose.yml` definieren, legen wir das Projektverzeichnis an. Der Guide nutzt durchgehend **`~/usenet-kompass`** – dasselbe Verzeichnis, das auch der Installer verwendet:
 
 ```bash
-mkdir docker
-cd docker
+mkdir -p ~/usenet-kompass
+cd ~/usenet-kompass
 ```
 
-Wir ermitteln zunächst die `PUID` und `PGID` deines System-Benutzers:
+Alle persönlichen Werte (Benutzer-IDs, Pfade, Ports und VPN-Zugangsdaten) stehen in der `.env` (siehe [3.2 Konfigurationsverwaltung](Docker%20Compose%20Stack.md#32-konfigurationsverwaltung-env--log-rotation)). Lade die Vorlage herunter und ermittle deine `PUID` und `PGID`:
 
 ```bash
-# PUID und PGID notieren
+# Vorlage für die Umgebungsvariablen holen
+curl -fsSL https://raw.githubusercontent.com/KAiSER086/Usenet-Kompass/main/.env.example -o .env
+
+# PUID (uid) und PGID (gid) notieren und in der .env eintragen
 id
+nano .env
 
 # docker-compose.yml erstellen
 nano docker-compose.yml
@@ -67,7 +71,7 @@ nano docker-compose.yml
 
 ### Gluetun mit WireGuard einrichten
 
-Füge folgenden Block in deine `docker-compose.yml` ein. Ersetze die Zugangsdaten durch die WireGuard-Konfigurationsdaten deines VPN-Anbieters (z. B. Mullvad, ProtonVPN, IVPN, NordVPN, Custom):
+Füge folgenden Block in deine `docker-compose.yml` ein. Die Werte kommen aus deiner `.env` – trage dort die WireGuard-Konfigurationsdaten deines VPN-Anbieters ein (z. B. Mullvad, ProtonVPN, IVPN, NordVPN, Custom):
 
 ```yaml
 services:
@@ -79,33 +83,33 @@ services:
     devices:
       - /dev/net/tun:/dev/net/tun
     environment:
-      - VPN_SERVICE_PROVIDER=mullvad # z. B. mullvad, protonvpn, ivpn, custom
-      - VPN_TYPE=wireguard
-      - WIREGUARD_PRIVATE_KEY=dein-wireguard-private-key
-      - WIREGUARD_ADDRESSES=10.64.0.1/32 # Deine zugewiesene WireGuard-IP
-      - SERVER_COUNTRIES=Netherlands # Server-Standort
-      - FIREWALL_OUTBOUND_SUBNETS=192.168.178.0/24 # Erlaube Zugriff aus dem lokalen Heimnetz (an dein Subnetz anpassen)
-      - TZ=Europe/Berlin
-      - PUID=1000 # durch deine PUID ersetzen
-      - PGID=1000 # durch deine PGID ersetzen
+      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER:-mullvad} # z. B. mullvad, protonvpn, ivpn, custom
+      - VPN_TYPE=${VPN_TYPE:-wireguard}
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY} # Pflicht: in der .env eintragen
+      - WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES} # Deine zugewiesene WireGuard-IP (.env)
+      - SERVER_COUNTRIES=${SERVER_COUNTRIES:-Netherlands} # Server-Standort
+      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS:-192.168.178.0/24} # Dein Heimnetz (an dein Subnetz anpassen)
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=${PUID:-1000} # aus der .env (id -u)
+      - PGID=${PGID:-1000} # aus der .env (id -g)
     ports:
       # Port-Mappings für alle Dienste, die über Gluetun getunnelt werden
-      - 8080:8080   # SABnzbd WebUI
-      - 6789:6789   # NZBGet WebUI
-      - 7878:7878   # Radarr WebUI & API
-      - 8989:8989   # Sonarr WebUI & API
-      - 9696:9696   # Prowlarr WebUI & API
+      - "${PORT_SABNZBD:-8080}:8080" # SABnzbd WebUI
+      - "${PORT_NZBGET:-6789}:6789" # NZBGet WebUI
+      - "${PORT_RADARR:-7878}:7878" # Radarr WebUI & API
+      - "${PORT_SONARR:-8989}:8989" # Sonarr WebUI & API
+      - "${PORT_PROWLARR:-9696}:9696" # Prowlarr WebUI & API
     volumes:
-      - ./config/gluetun:/gluetun
+      - ${CONFIG_DIR:-./config}/gluetun:/gluetun
     restart: unless-stopped
 ```
 
 > [!TIP]
-> **Tipp – Zugangsdaten in `.env` auslagern:**
-> Anstatt sensible Schlüssel wie `WIREGUARD_PRIVATE_KEY` direkt in die `docker-compose.yml` zu schreiben, kannst du diese sicher in der `.env`-Datei definieren (siehe [3.2 Konfigurationsverwaltung](Docker%20Compose%20Stack.md#32-konfigurationsverwaltung-env--log-rotation) und `.env.example`). In der Compose-Datei nutzt du dann einfach `- WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}`.
+> **Warum `${…}` statt fester Werte?**
+> Sensible Schlüssel wie `WIREGUARD_PRIVATE_KEY` gehören nicht in die `docker-compose.yml`, sondern in die `.env` (siehe [3.2 Konfigurationsverwaltung](Docker%20Compose%20Stack.md#32-konfigurationsverwaltung-env--log-rotation)). Docker Compose setzt die Werte beim Start automatisch ein; steht hinter `:-` ein Wert, wird er genutzt, falls die Variable in der `.env` fehlt. Alle weiteren Snippets im Guide folgen diesem Prinzip.
 
-> 💡 **Wichtig für den lokalen LAN-Zugriff:**
-> Gluetun blockiert standardmäßig durch seine integrierte Firewall alle Verbindungen außerhalb des Docker-Netzwerks. Mit `FIREWALL_OUTBOUND_SUBNETS=192.168.178.0/24` erlaubst du deinem lokalen Heimnetzwerk (z. B. PC oder Laptop im WLAN deiner Fritz!Box), direkt über die lokale IP des Servers auf die Webinterfaces zuzugreifen. Falls dein Heimnetz einen anderen IP-Bereich nutzt (z. B. `192.168.1.0/24` oder `10.0.0.0/24`), passe diesen Wert entsprechend an.
+> **Wichtig für die Kommunikation mit deinem Heimnetz:**
+> Die Webinterfaces erreichst du aus dem LAN über die `ports`-Freigaben von Gluetun. Die integrierte Firewall von Gluetun blockiert aber alle Verbindungen, die *aus* dem Tunnel-Netzwerk heraus nicht durch das VPN laufen. Mit `FIREWALL_OUTBOUND_SUBNETS=192.168.178.0/24` erlaubst du den Containern hinter Gluetun, Geräte in deinem Heimnetz zu erreichen (z. B. ein NAS, Jellyfin über die LAN-IP oder Antworten an Geräte außerhalb des Docker-Netzes). Falls dein Heimnetz einen anderen IP-Bereich nutzt (z. B. `192.168.1.0/24` oder `10.0.0.0/24`), passe diesen Wert entsprechend an.
 
 <details>
 <summary><b>Fallback: Du möchtest trotzdem den "alten Onkel" OpenVPN nutzen? (Klick hier)</b></summary>
@@ -132,14 +136,17 @@ Falls dein VPN-Anbieter tatsächlich kein WireGuard unterstützt, kannst du die 
 # Container starten
 docker compose up -d
 
-# Shell des Gluetun-Containers öffnen
-docker exec -it gluetun sh
+# Gluetun meldet die öffentliche IP nach erfolgreichem Verbindungsaufbau selbst im Log
+docker logs gluetun 2>&1 | grep -i "public ip"
 
-# Öffentliche VPN-IP-Adresse abfragen
-curl ipinfo.io/ip
+# Alternativ direkt abfragen (das Gluetun-Image enthält wget, aber kein curl)
+docker exec gluetun wget -qO- https://ipinfo.io/ip
+
+# Zum Vergleich: deine echte öffentliche IP (auf dem Host ausführen)
+curl -s https://ipinfo.io/ip
 ```
 
-Die angezeigte IP-Adresse muss nun mit der deines gewählten VPN-Servers übereinstimmen.
+Die IP aus Gluetun muss zu deinem VPN-Anbieter gehören und darf **nicht** mit deiner echten öffentlichen IP übereinstimmen.
 
 ---
 
@@ -178,7 +185,7 @@ Sobald du verbunden bist, kannst du über die private **Tailscale-IP-Adresse** d
 
 ---
 
-### 🛡️ Wichtig für Gluetun: Tailscale-Subnetz freigeben (`100.64.0.0/10`)
+### Wichtig für Gluetun: Tailscale-Subnetz freigeben (`100.64.0.0/10`)
 
 Wenn du Gluetun als VPN für Downloader und Arr-Dienste nutzt, blockiert dessen Firewall standardmäßig alle eingehenden Verbindungen außerhalb deines lokalen Heimnetzes.
 
@@ -192,7 +199,7 @@ FIREWALL_OUTBOUND_SUBNETS=192.168.178.0/24,100.64.0.0/10
 
 ---
 
-### ⚡ Performance-Tuning: DERP-Relays umgehen für Direct Play in Jellyfin
+### Performance-Tuning: DERP-Relays umgehen für Direct Play in Jellyfin
 
 Tailscale ist als **Peer-to-Peer-Mesh** konzipiert – Daten fließen im Idealfall direkt verschlüsselt von deinem Server zum Abspielgerät (Smartphone, Laptop, Apple TV), mit der vollen Upload-Bandbreite deines Heimanschlusses.
 
@@ -210,11 +217,11 @@ tailscale ping <client>
 tailscale status
 ```
 
-* 🟢 **`via direct <ip>:<port>`** ➔ **Direct Play aktiv!** Ungedrosselte Direktverbindung mit voller Geschwindigkeit.
-* 🟡 **`via DERP(fra)`** ➔ **Relay aktiv!** Die Verbindung läuft über einen Relay-Server und wird gedrosselt.
+* **`via direct <ip>:<port>`** -> **Direktverbindung aktiv!** Ungedrosselt mit der vollen Upload-Bandbreite deines Anschlusses.
+* **`via DERP(fra)`** -> **Relay aktiv!** Die Verbindung läuft über einen Relay-Server und wird gedrosselt.
 
-#### 2. Lösung: Portweiterleitung für UDP 41641 im Router einrichten
-Damit Tailscale immer und von überall eine direkte Punkt-zu-Punkt-Verbindung herstellen kann, benötigt es lediglich einen offenen UDP-Port für WireGuard:
+#### 2. Optionale Lösung: Portweiterleitung für UDP 41641 im Router einrichten
+Tailscale funktioniert grundsätzlich **ohne** Portweiterleitung – im Zweifel eben über ein DERP-Relay. Landen deine Verbindungen häufig dort, hilft eine einzige Weiterleitung des UDP-Ports, den Tailscale für seinen WireGuard-Tunnel nutzt. Dadurch werden **keine Webinterfaces ins Internet geöffnet**: Der Port nimmt nur verschlüsselte Tailscale-Pakete deiner eigenen, angemeldeten Geräte an.
 
 1. Öffne die Konfiguration deines Heimrouters (z. B. Fritz!Box unter *Internet > Freigaben > Portfreigaben*).
 2. Erstelle eine neue Freigabe für deinen Server:
@@ -223,10 +230,10 @@ Damit Tailscale immer und von überall eine direkte Punkt-zu-Punkt-Verbindung he
    * **Interner Port:** `41641`
 3. Router-Einstellung speichern.
 
-Sobald der UDP-Port `41641` weitergeleitet wird, kann dein Abspielgerät die NAT-Barriere sofort durchbrechen. Streams laufen ab diesem Moment als ungedrosseltes **Direct Play** über Tailscale.
+Sobald der UDP-Port `41641` weitergeleitet wird, können deine Geräte in den meisten Netzen eine Direktverbindung zum Server aufbauen – Streams laufen dann ungedrosselt über Tailscale. *(Hinweis: Hinter einem CGNAT-Anschluss ohne eigene öffentliche IPv4, etwa bei manchen Kabel- und Glasfaseranbietern oder DS-Lite, greift die Weiterleitung nicht; dort hilft meist IPv6.)*
 
 ---
 
-| ⬅️ Vorheriges Kapitel | 🧭 Inhaltsverzeichnis | ➡️ Nächstes Kapitel |
+| Vorheriges Kapitel | Inhaltsverzeichnis | Nächstes Kapitel |
 | :--- | :---: | ---: |
-| ⬅️ [**3.0 Docker Stack**](Docker%20Compose%20Stack.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**5.0 Downloader**](../Downloader/Sabnzbd%20vs%20NZBGet.md) ➔ |
+| [**3.0 Docker Stack**](Docker%20Compose%20Stack.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**5.0 Downloader**](../Downloader/Sabnzbd%20vs%20NZBGet.md) |

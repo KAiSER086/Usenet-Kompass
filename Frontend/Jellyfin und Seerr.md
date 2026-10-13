@@ -6,7 +6,7 @@ Als Medienserver gibt es drei bekannte Hauptlösungen: das weit verbreitete **Pl
 
 * **100 % Open Source & kostenlos:** Alle Funktionen (Hardware-Transkodierung, Apps, Multi-User) sind ohne Paywall oder Abonnement frei verfügbar.
 * **Volle Privatsphäre & Kontrolle:** Keine Abhängigkeit von externen Servern oder Cloud-Authentifizierungen.
-* **Perfekt für Tailscale:** Jellyfin streamt direkt über deinen privaten Tailscale-Tunnel auf deine mobilen Endgeräte – ganz ohne Portweiterleitungen am Heimrouter.
+* **Perfekt für Tailscale:** Jellyfin streamt über deinen privaten Tailscale-Tunnel auf deine mobilen Endgeräte – ohne Jellyfin ins Internet zu öffnen. Für ruckelfreie Streams von unterwegs siehe die optionale UDP-Weiterleitung in [Kapitel 4.3](../Docker%20Compose%20Stack/VPNs.md#performance-tuning-derp-relays-umgehen-für-direct-play-in-jellyfin).
 
 ---
 
@@ -19,25 +19,25 @@ Füge den folgenden Codeblock in deine `docker-compose.yml` ein:
     image: lscr.io/linuxserver/jellyfin:latest
     container_name: jellyfin
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Berlin
+      - PUID=${PUID:-1000} # aus der .env (id -u)
+      - PGID=${PGID:-1000} # aus der .env (id -g)
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ./config/jellyfin:/config
-      - ./data/media:/data/media
+      - ${CONFIG_DIR:-./config}/jellyfin:/config
+      - ${DATA_DIR:-./data}/media:/data/media
     # Optional für Intel QuickSync Hardware-Transcoding:
     # devices:
     #   - /dev/dri:/dev/dri
     # group_add:
     #   - "107" # GID der Gruppe 'render' auf dem Host (siehe Anleitung unten)
     ports:
-      - 8096:8096
+      - "${PORT_JELLYFIN:-8096}:8096"
     restart: unless-stopped
 ```
 
 > **Wichtiger Hinweis zu den Pfaden (TRaSH-Guides):** Wir binden `./data/media:/data/media` ein. Damit greift Jellyfin direkt auf die von Sonarr und Radarr einsortierten Filme (`/data/media/movies`) und Serien (`/data/media/tv`) zu.
 
-#### ⚡ Optional: Hardware-Transcoding mit Intel QuickSync (QSV) aktivieren
+#### Optional: Hardware-Transcoding mit Intel QuickSync (QSV) aktivieren
 
 Wenn du einen Mini-PC mit Intel-Prozessor (z. B. Intel N100 oder Core-i) nutzt, kann Jellyfin Videos extrem stromsparend über die integrierte Grafikeinheit transkodieren. Damit der Container mit deinem Benutzer (`PUID=1000`) auf die GPU zugreifen darf, benötigt er Zugriff auf die Gruppe `render`:
 
@@ -63,6 +63,27 @@ Wenn du einen Mini-PC mit Intel-Prozessor (z. B. Intel N100 oder Core-i) nutzt, 
 
 ---
 
+### 7.1.1 Die besten Jellyfin-Clients & Playback-Tipps (Direct Play garantieren)
+
+Die Wahl des richtigen Abspiel-Clients entscheidet maßgeblich darüber, ob dein Server entspannt im **Direct Play** läuft oder unter Volllast transkodieren muss. Integrierte Smart-TV-Apps (LG webOS, Samsung Tizen) sind oft durch limitierte TV-Chipsätze eingeschränkt. Mit den richtigen dedizierten Clients holst du das Maximum heraus:
+
+| Plattform | Empfohlene Clients | Besonderheiten |
+| :--- | :--- | :--- |
+| **Plattformübergreifend (iOS, Android, TV, Desktop)** | **[Moonfin](https://moonfin.io)** *(Design-Tipp)* | Äußerst schicker, moderner Open-Source-Client mit moderner UI, dynamischen Layouts, Multi-Server-Support und nativer Seerr-Anfrage-Integration. Verfügbar für Android, Android TV/Fire TV, iOS, Smart-TVs und Desktop. |
+| **Apple (Apple TV 4K, iPad, iPhone)** | **[Infuse](https://firecore.com/infuse)** *(kostenpflichtig)*, **Swiftfin** | **Infuse** (Abo bzw. Einmalkauf „Infuse Pro“ für den vollen Funktionsumfang): eigene Rendering-Engine, spielt fast jedes Dolby Vision Profil, PGS-Untertitel und TrueHD/DTS nativ in Direct Play ohne Transcoding ab. **Swiftfin** ist der moderne, native Open-Source-Client. |
+| **Android TV / Fire TV Stick** | **[Wholphin](https://github.com/damontecres/Wholphin)**, offizielle TV-App | **Wholphin** ist ein extrem schneller, moderner Community-Client mit ExoPlayer/LibVLC-Engine, der native Untertitel und Direct Play hervorragend meistert. Die offizielle TV-App ist im Play Store und Amazon Appstore verfügbar. |
+| **Android (Smartphone & Tablet)** | **[Findroid](https://github.com/jarnedemeulemeester/findroid)**, offizielle App | Nativer Kotlin-Client mit integriertem MPV-Player für butterweiches Abspielen aller Codecs. |
+| **LG webOS & Samsung Tizen** | Offizielle Jellyfin-Apps, **[Moonfin](https://moonfin.io)** | Die offiziellen Apps sind in den jeweiligen TV-Stores verfügbar. Moonfin bietet eine optisch ansprechende Alternative. |
+| **PC / Laptop (Windows, macOS, Linux)** | **[Jellyfin Desktop](https://github.com/jellyfin/jellyfin-desktop)** *(ehemals Jellyfin Media Player)* | Offizieller Desktop-Client (ab Version 2.0 umbenannt, basiert auf Qt 6). Nutzt den legendären `mpv`-Videoplayer im Hintergrund. Spielt ausnahmslos jede Datei, jeden Codec und jeden Untertitel direkt ab. |
+
+> [!TIP]
+> **Wiedergabe-Informationen prüfen (Der Live-Check):**
+> Klicke während der Wiedergabe im Jellyfin-Player auf das **Zahnrad > Wiedergabe-Informationen** (oder Playback Data).
+> * **Direct Play:** Alles perfekt – 0 % CPU-Last auf dem Server.
+> * **Transkodierung:** Jellyfin zeigt dir hier den **exakten Grund** an (z. B. `Audio-Codec nicht unterstützt`, `Bitrate zu hoch` oder `Untertitel-Format erfordert Einbrennen`). So weißt du sofort, an welcher Stellschraube du drehen musst!
+
+---
+
 ## Was ist Seerr?
 
 **Seerr** (der moderne Nachfolger aus der Fusion von Overseerr und Jellyseerr) ist ein komfortables Medien-Anfrageportal mit schicker Netflix-ähnlicher Oberfläche. Es dient als Schnittstelle zwischen deinen Nutzern und deinem Download-Stack.
@@ -84,17 +105,23 @@ Füge Seerr zu deiner `docker-compose.yml` hinzu:
     container_name: seerr
     init: true
     environment:
-      - TZ=Europe/Berlin
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ./config/seerr:/app/config
+      - ${CONFIG_DIR:-./config}/seerr:/app/config
     ports:
-      - "5055:5055"
+      - "${PORT_SEERR:-5055}:5055"
     depends_on:
       - radarr
       - sonarr
       # - gluetun # Nur einkommentieren, falls du das VPN-Setup mit Gluetun nutzt
     restart: unless-stopped
 ```
+
+> [!IMPORTANT]
+> **Dateirechte für Seerr:** Seerr läuft im Container fest als Benutzer `node` (UID/GID `1000`) und ignoriert `PUID`/`PGID`. Weicht deine PUID von 1000 ab oder wurde der Ordner von Docker als `root` angelegt, kann Seerr seine Datenbank nicht schreiben. Setze daher vor dem Start:
+> ```bash
+> mkdir -p ./config/seerr && sudo chown -R 1000:1000 ./config/seerr
+> ```
 
 Stack aktualisieren:
 
@@ -146,6 +173,6 @@ Klicke bei beiden Servern auf **„Verbindung testen“** und anschließend auf 
 
 ---
 
-| ⬅️ Vorheriges Kapitel | 🧭 Inhaltsverzeichnis | ➡️ Nächstes Kapitel |
+| Vorheriges Kapitel | Inhaltsverzeichnis | Nächstes Kapitel |
 | :--- | :---: | ---: |
-| ⬅️ [**6.0 Arr-Stack**](../Arr-Stack/Prowlarr%2C%20Sonarr%2C%20Radarr.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**8.0 Finaler Stack**](../Docker%20Compose%20Stack/Finaler%20Stack.md) ➔ |
+| [**6.0 Arr-Stack**](../Arr-Stack/Prowlarr%2C%20Sonarr%2C%20Radarr.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**8.0 Finaler Stack**](../Docker%20Compose%20Stack/Finaler%20Stack.md) |

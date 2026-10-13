@@ -16,7 +16,7 @@
 * **NZB-Datei:** Eine XML-Metadatei, die alle notwendigen Informationen (Dateinamen, Teile, Serverorte) enthält, die ein Downloader zum Abrufen und Zusammensetzen einer Datei benötigt.
 * **Downloader (SABnzbd / NZBGet):** Die Client-Software, die Dateien über verschlüsselte Verbindungen vom Usenet-Server lädt, repariert und entpackt.
 * **Direct Unpack:** Funktion in SABnzbd/NZBGet, bei der Archive bereits während des Herunterladens entpackt werden, um Zeit und Speicherplatz zu sparen.
-* **Retention (Vorhaltezeit):** Die Zeitspanne, über die ein Provider hochgeladene Dateien auf seinen Servern vorhält. Gute Provider bieten 15+ Jahre Retention (5.800+ Tage).
+* **Retention (Vorhaltezeit):** Die Zeitspanne, über die ein Provider hochgeladene Dateien auf seinen Servern vorhält. Gute Provider bieten 16+ Jahre Retention (6.000+ Tage).
 * **Binärdateien (Binaries):** Alle nicht-reinen Textdateien (Filme, Serien, Software, Archive).
 * **PAR2-Dateien (Parität):** Wiederherstellungsdaten, mit denen der Downloader beschädigte oder unvollständige Archive automatisch repariert.
 * **RAR-Dateien:** Geteilte Archive, in denen Binärdateien im Usenet verpackt sind. Dein Downloader entpackt diese nach erfolgreichem Download automatisch.
@@ -27,7 +27,7 @@
 
 * **VPN (Virtual Private Network):** Verschlüsselt den Internetverkehr und leitet ihn über externe Server um, wodurch deine reale IP-Adresse verborgen wird.
 * **WireGuard:** Modernes, extrem schlankes und schnelles VPN-Protokoll mit minimaler CPU-Auslastung.
-* **Mesh-VPN (z. B. Tailscale):** Ein privates Punkt-zu-Punkt-VPN-Netzwerk, das sichere Direktverbindungen zwischen deinen eigenen Geräten ohne Router-Portfreigaben ermöglicht.
+* **Mesh-VPN (z. B. Tailscale):** Ein privates Punkt-zu-Punkt-VPN-Netzwerk zwischen deinen eigenen Geräten. Es funktioniert ohne Router-Portfreigaben; gelingt keine Direktverbindung, läuft der Verkehr langsamer über Relay-Server. Eine optionale UDP-Weiterleitung (Tailscale: Port 41641) ermöglicht öfter schnelle Direktverbindungen.
 * **SSL/TLS-Verschlüsselung:** Verschlüsselt die Verbindung zwischen deinem Downloader und dem Usenet-Server (Standardports: 563 oder 443).
 * **Docker & Docker Compose:** Containerisierungsplattform, um Anwendungen samt Abhängigkeiten isoliert und reproduzierbar auszuführen.
 * **PUID/PGID (User/Group ID):** Kennungen deines Linux-Benutzers, damit Docker-Container mit den korrekten Dateizugriffsrechten auf deine Festplatte schreiben dürfen.
@@ -44,13 +44,19 @@
 * **Transkodierung:** Der Server rechnet Video oder Audio in Echtzeit um (z. B. für langsamere Internetverbindungen unterwegs).
 * **Remux:** 1:1 verlustfreie Kopie des Original-Videomaterials einer Blu-ray / UHD-Disc ohne Neucodierung. Höchstmögliche Bild- und Tonqualität.
 * **BDRip / BluRay:** Von einer Blu-ray neu komprimiertes Release (z. B. 1080p oder 720p).
-* **WEB-DL / WEBRip:** Direkter digitaler Mitschnitt eines Streaming-Anbieters (Amazon, Netflix, Disney+, Apple TV).
-* **x264 / AVC:** Klassischer, hochkompatibler Videocodec für HD-Inhalte.
-* **x265 / HEVC:** Moderner Videocodec mit deutlich besserer Kompression; Standard für 4K/HDR und platzsparende 1080p-Releases.
+* **WEB-DL:** Die Videodatei eines Streaming-Anbieters (Amazon, Netflix, Disney+, Apple TV), unverändert gespeichert – ohne erneute Kompression.
+* **WEBRip:** Mitschnitt bzw. Neukodierung eines Streams; meist etwas schlechter oder kleiner als ein WEB-DL. Szene-Releases kennzeichnen beides heute oft einheitlich als `WEB`.
+* **x264 / AVC:** Klassischer, hochkompatibler Videocodec für HD-Inhalte (1080p SDR).
+* **x265 / HEVC:** Moderner Videocodec mit hoher Kompression; Standard für 4K UHD, HDR10, Dolby Vision und kompakte 1080p-Releases.
+* **VP9:** Lizenzfreier Videocodec von Google, vor allem auf YouTube und Smart-TVs etabliert; im Usenet kaum vertreten.
+* **AV1:** Moderner, extrem effizienter Open-Source-Codec der AOMedia. Für ruckelfreie Wiedergabe auf TVs und Streaming-Boxen ist ein Hardware-Decoder nötig (Geräte ab ~2021, Apple TV 4K erst ab der 4. Generation); starke PCs schaffen AV1 auch per Software.
+* **PGS (Presentation Graphic Stream):** Bildbasierte Bitmap-Untertitel von Blu-rays (können auf Smart-TVs Transkodierung durch Einbrennen ins Videobild erzwingen).
+* **SRT (SubRip):** Universelles, textbasiertes Untertitelformat für perfektes, ressourcenschonendes Direct Play.
+* **Direct Stream:** Das Videobild bleibt unangetastet, lediglich Tonspur oder Containerformat werden in Echtzeit angepasst.
 * **MKV (Matroska):** Flexibles Containerformat für Video, mehrere Audiospuren und Untertitel.
 
 ---
 
-| ⬅️ Vorheriges Kapitel | 🧭 Inhaltsverzeichnis | ➡️ Nächstes Kapitel |
+| Vorheriges Kapitel | Inhaltsverzeichnis | Nächstes Kapitel |
 | :--- | :---: | ---: |
-| ⬅️ [**9.0 FAQ & Troubleshooting**](../FAQ/FAQ.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**1.0 Grundlagen**](../Grundlagen/Grundlagen.md) ➔ |
+| [**9.0 FAQ & Troubleshooting**](../FAQ/FAQ.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**1.0 Grundlagen**](../Grundlagen/Grundlagen.md) |

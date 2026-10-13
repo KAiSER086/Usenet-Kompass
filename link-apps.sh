@@ -64,6 +64,29 @@ fi
 
 echo -e "${CYAN}▶ Prüfe Erreichbarkeit der APIs & lese Konfigurationen aus...${NC}"
 
+# REST-POST mit Statusprüfung: liefert Erfolg nur bei HTTP 2xx (Code steht danach in $API_STATUS)
+FAILURES=0
+API_STATUS=""
+api_post() {
+    local url="$1" key="$2" payload="$3"
+    API_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+        -H "Content-Type: application/json" \
+        -H "X-Api-Key: $key" \
+        -d "$payload" \
+        "$url" 2>/dev/null || true)
+    [[ "$API_STATUS" =~ ^2[0-9][0-9]$ ]]
+}
+
+report() {
+    # report <erfolgreich?> <Text>
+    if [ "$1" = true ]; then
+        echo -e "  ${GREEN}✓ $2${NC}"
+    else
+        echo -e "  ${YELLOW}⚠ $2 – fehlgeschlagen (HTTP ${API_STATUS:-000}). Bitte in der Weboberfläche prüfen.${NC}"
+        FAILURES=$((FAILURES + 1))
+    fi
+}
+
 # 1.0 WARTE BIS APIS BEREIT SIND
 wait_for_api() {
     local name="$1"
@@ -122,12 +145,29 @@ fi
 
 echo -e "${GREEN}✓ Alle Servarr-API-Keys erfolgreich ermittelt.${NC}"
 
-# Downloader erkennen
+# Downloader erkennen: maßgeblich ist der aktive (nicht auskommentierte) Dienst in der docker-compose.yml
 DOWNLOADER_TYPE=""
-if [ -d "$CONFIG_DIR/nzbget" ]; then
-    DOWNLOADER_TYPE="nzbget"
-elif [ -d "$CONFIG_DIR/sabnzbd" ]; then
-    DOWNLOADER_TYPE="sabnzbd"
+COMPOSE_FILE="$INSTALL_DIR/docker-compose.yml"
+if [ -f "$COMPOSE_FILE" ]; then
+    if grep -qE '^[[:space:]]+sabnzbd:[[:space:]]*$' "$COMPOSE_FILE"; then
+        DOWNLOADER_TYPE="sabnzbd"
+    elif grep -qE '^[[:space:]]+nzbget:[[:space:]]*$' "$COMPOSE_FILE"; then
+        DOWNLOADER_TYPE="nzbget"
+    fi
+fi
+# Fallback ohne Compose-Datei: Konfigurationsdateien (nicht nur leere Ordner) auswerten
+if [ -z "$DOWNLOADER_TYPE" ]; then
+    if [ -f "$CONFIG_DIR/sabnzbd/sabnzbd.ini" ]; then
+        DOWNLOADER_TYPE="sabnzbd"
+    elif [ -f "$CONFIG_DIR/nzbget/nzbget.conf" ]; then
+        DOWNLOADER_TYPE="nzbget"
+    fi
+fi
+
+# Docker-Befehl ermitteln (für Neustarts nach Konfigurationsänderungen)
+DOCKER_BIN="docker"
+if ! docker ps &>/dev/null && command -v sudo &>/dev/null; then
+    DOCKER_BIN="sudo docker"
 fi
 
 # 3.0 ROOT FOLDERS IN SONARR & RADARR ANLEGEN
@@ -136,12 +176,11 @@ echo -e "\n${CYAN}▶ Richte Medien-Verzeichnisse (Root Folders) ein...${NC}"
 # Sonarr: /data/media/tv
 EXISTING_SONARR_RF=$(curl -s -H "X-Api-Key: $SONARR_KEY" "http://localhost:${PORT_SONARR}/api/v3/rootfolder" 2>/dev/null || true)
 if [[ "$EXISTING_SONARR_RF" != *"/data/media/tv"* ]]; then
-    curl -s -X POST \
-        -H "Content-Type: application/json" \
-        -H "X-Api-Key: $SONARR_KEY" \
-        -d '{"path": "/data/media/tv"}' \
-        "http://localhost:${PORT_SONARR}/api/v3/rootfolder" >/dev/null 2>&1 || true
-    echo -e "  ${GREEN}✓ Sonarr Root-Folder angelegt: /data/media/tv${NC}"
+    if api_post "http://localhost:${PORT_SONARR}/api/v3/rootfolder" "$SONARR_KEY" '{"path": "/data/media/tv"}'; then
+        report true "Sonarr Root-Folder angelegt: /data/media/tv."
+    else
+        report false "Sonarr Root-Folder angelegt: /data/media/tv"
+    fi
 else
     echo -e "  ${GREEN}✓ Sonarr Root-Folder bereits vorhanden: /data/media/tv${NC}"
 fi
@@ -149,12 +188,11 @@ fi
 # Radarr: /data/media/movies
 EXISTING_RADARR_RF=$(curl -s -H "X-Api-Key: $RADARR_KEY" "http://localhost:${PORT_RADARR}/api/v3/rootfolder" 2>/dev/null || true)
 if [[ "$EXISTING_RADARR_RF" != *"/data/media/movies"* ]]; then
-    curl -s -X POST \
-        -H "Content-Type: application/json" \
-        -H "X-Api-Key: $RADARR_KEY" \
-        -d '{"path": "/data/media/movies"}' \
-        "http://localhost:${PORT_RADARR}/api/v3/rootfolder" >/dev/null 2>&1 || true
-    echo -e "  ${GREEN}✓ Radarr Root-Folder angelegt: /data/media/movies${NC}"
+    if api_post "http://localhost:${PORT_RADARR}/api/v3/rootfolder" "$RADARR_KEY" '{"path": "/data/media/movies"}'; then
+        report true "Radarr Root-Folder angelegt: /data/media/movies."
+    else
+        report false "Radarr Root-Folder angelegt: /data/media/movies"
+    fi
 else
     echo -e "  ${GREEN}✓ Radarr Root-Folder bereits vorhanden: /data/media/movies${NC}"
 fi
@@ -204,12 +242,11 @@ if [[ "$EXISTING_PROWLARR_APPS" != *"Sonarr"* ]]; then
 }
 EOF
 )
-    curl -s -X POST \
-        -H "Content-Type: application/json" \
-        -H "X-Api-Key: $PROWLARR_KEY" \
-        -d "$SONARR_PAYLOAD" \
-        "http://localhost:${PORT_PROWLARR}/api/v1/applications" >/dev/null 2>&1 || true
-    echo -e "  ${GREEN}✓ Sonarr erfolgreich in Prowlarr eingebunden (fullSync).${NC}"
+    if api_post "http://localhost:${PORT_PROWLARR}/api/v1/applications" "$PROWLARR_KEY" "$SONARR_PAYLOAD"; then
+        report true "Sonarr erfolgreich in Prowlarr eingebunden (fullSync)."
+    else
+        report false "Sonarr erfolgreich in Prowlarr eingebunden (fullSync)"
+    fi
 else
     echo -e "  ${GREEN}✓ Sonarr bereits in Prowlarr vorhanden.${NC}"
 fi
@@ -234,12 +271,11 @@ if [[ "$EXISTING_PROWLARR_APPS" != *"Radarr"* ]]; then
 }
 EOF
 )
-    curl -s -X POST \
-        -H "Content-Type: application/json" \
-        -H "X-Api-Key: $PROWLARR_KEY" \
-        -d "$RADARR_PAYLOAD" \
-        "http://localhost:${PORT_PROWLARR}/api/v1/applications" >/dev/null 2>&1 || true
-    echo -e "  ${GREEN}✓ Radarr erfolgreich in Prowlarr eingebunden (fullSync).${NC}"
+    if api_post "http://localhost:${PORT_PROWLARR}/api/v1/applications" "$PROWLARR_KEY" "$RADARR_PAYLOAD"; then
+        report true "Radarr erfolgreich in Prowlarr eingebunden (fullSync)."
+    else
+        report false "Radarr erfolgreich in Prowlarr eingebunden (fullSync)"
+    fi
 else
     echo -e "  ${GREEN}✓ Radarr bereits in Prowlarr vorhanden.${NC}"
 fi
@@ -248,6 +284,27 @@ fi
 echo -e "\n${CYAN}▶ Binde Downloader an Sonarr & Radarr an...${NC}"
 
 if [ "$DOWNLOADER_TYPE" = "nzbget" ]; then
+    wait_for_api "NZBGet" "$PORT_NZBGET" "" || true
+    NZBGET_CONF="$CONFIG_DIR/nzbget/nzbget.conf"
+    for i in {1..30}; do
+        [ -f "$NZBGET_CONF" ] && break
+        sleep 2
+    done
+    if [ -f "$NZBGET_CONF" ] && ! grep -qE '^MainDir=/data/usenet$' "$NZBGET_CONF"; then
+        SED_CMD="sed"
+        [ -w "$NZBGET_CONF" ] || SED_CMD="sudo sed"
+        $SED_CMD -i \
+            -e 's|^MainDir=.*|MainDir=/data/usenet|' \
+            -e 's|^DestDir=.*|DestDir=${MainDir}/complete|' \
+            -e 's|^InterDir=.*|InterDir=${MainDir}/incomplete|' \
+            -e 's|^Category1\.Name=Movies$|Category1.Name=movies|' \
+            -e 's|^Category2\.Name=Series$|Category2.Name=tv|' \
+            "$NZBGET_CONF"
+        $DOCKER_BIN restart nzbget >/dev/null 2>&1 || true
+        wait_for_api "NZBGet" "$PORT_NZBGET" "" || true
+        echo -e "  ${GREEN}✓ NZBGet: TRaSH-Pfade (/data/usenet/complete & /data/usenet/incomplete) und Kategorien (movies, tv) gesetzt.${NC}"
+    fi
+
     NZBGET_USER=$(grep -E "^ControlUsername=" "$CONFIG_DIR/nzbget/nzbget.conf" 2>/dev/null | cut -d= -f2 || true)
     NZBGET_PASS=$(grep -E "^ControlPassword=" "$CONFIG_DIR/nzbget/nzbget.conf" 2>/dev/null | cut -d= -f2 || true)
     NZBGET_USER=${NZBGET_USER:-"nzbget"}
@@ -276,12 +333,11 @@ if [ "$DOWNLOADER_TYPE" = "nzbget" ]; then
 }
 EOF
 )
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-Api-Key: $SONARR_KEY" \
-            -d "$NZBGET_SONARR_PAYLOAD" \
-            "http://localhost:${PORT_SONARR}/api/v3/downloadclient" >/dev/null 2>&1 || true
-        echo -e "  ${GREEN}✓ NZBGet als Download-Client in Sonarr registriert.${NC}"
+        if api_post "http://localhost:${PORT_SONARR}/api/v3/downloadclient" "$SONARR_KEY" "$NZBGET_SONARR_PAYLOAD"; then
+            report true "NZBGet als Download-Client in Sonarr registriert."
+        else
+            report false "NZBGet als Download-Client in Sonarr registriert"
+        fi
     else
         echo -e "  ${GREEN}✓ NZBGet bereits in Sonarr registriert.${NC}"
     fi
@@ -309,12 +365,11 @@ EOF
 }
 EOF
 )
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-Api-Key: $RADARR_KEY" \
-            -d "$NZBGET_RADARR_PAYLOAD" \
-            "http://localhost:${PORT_RADARR}/api/v3/downloadclient" >/dev/null 2>&1 || true
-        echo -e "  ${GREEN}✓ NZBGet als Download-Client in Radarr registriert.${NC}"
+        if api_post "http://localhost:${PORT_RADARR}/api/v3/downloadclient" "$RADARR_KEY" "$NZBGET_RADARR_PAYLOAD"; then
+            report true "NZBGet als Download-Client in Radarr registriert."
+        else
+            report false "NZBGet als Download-Client in Radarr registriert"
+        fi
     else
         echo -e "  ${GREEN}✓ NZBGet bereits in Radarr registriert.${NC}"
     fi
@@ -329,13 +384,40 @@ elif [ "$DOWNLOADER_TYPE" = "sabnzbd" ]; then
     done
     
     if [ -n "$SAB_API_KEY" ]; then
-        curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=misc&keyword=host_whitelist&value=sabnzbd,gluetun,localhost,127.0.0.1&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
+        # Host-Whitelist ergänzen (bestehende Einträge bleiben erhalten)
+        SAB_WL_CURRENT=$(curl -s "http://localhost:${PORT_SABNZBD}/api?mode=get_config&section=misc&keyword=host_whitelist&output=json&apikey=${SAB_API_KEY}" 2>/dev/null \
+            | python3 -c 'import sys,json
+def find(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "host_whitelist":
+                return v
+            r = find(v)
+            if r is not None:
+                return r
+    elif isinstance(o, list):
+        for v in o:
+            r = find(v)
+            if r is not None:
+                return r
+try:
+    v = find(json.load(sys.stdin)) or ""
+    print(",".join(v) if isinstance(v, list) else v)
+except Exception:
+    pass' 2>/dev/null || true)
+        SAB_WL_ADD="sabnzbd,gluetun,localhost,127.0.0.1,$(hostname 2>/dev/null || true),$(hostname -f 2>/dev/null || true)"
+        if command -v tailscale &>/dev/null; then
+            TS_DNS=$(tailscale status --json 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)
+            [ -n "$TS_DNS" ] && SAB_WL_ADD="${SAB_WL_ADD},${TS_DNS}"
+        fi
+        SAB_WL=$(echo "${SAB_WL_CURRENT},${SAB_WL_ADD}" | tr ',' '\n' | tr -d ' ' | awk 'NF && !seen[tolower($0)]++' | paste -sd, -)
+        curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=misc&keyword=host_whitelist&value=${SAB_WL}&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=add_category&name=tv&dir=tv&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=add_category&name=movies&dir=movies&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=misc&keyword=complete_dir&value=/data/usenet/complete&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=misc&keyword=download_dir&value=/data/usenet/incomplete&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=save_config&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
-        echo -e "  ${GREEN}✓ SABnzbd: Host-Whitelist, TRaSH-Pfade (/data/usenet) & Kategorien (tv, movies) konfiguriert.${NC}"
+        echo -e "  ${GREEN}✓ SABnzbd: Host-Whitelist (${SAB_WL}), TRaSH-Pfade (/data/usenet) & Kategorien (tv, movies) konfiguriert.${NC}"
     fi
     
     # Sonarr -> SABnzbd (Kategorie: tv)
@@ -360,12 +442,11 @@ elif [ "$DOWNLOADER_TYPE" = "sabnzbd" ]; then
 }
 EOF
 )
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-Api-Key: $SONARR_KEY" \
-            -d "$SAB_SONARR_PAYLOAD" \
-            "http://localhost:${PORT_SONARR}/api/v3/downloadclient" >/dev/null 2>&1 || true
-        echo -e "  ${GREEN}✓ SABnzbd als Download-Client in Sonarr registriert.${NC}"
+        if api_post "http://localhost:${PORT_SONARR}/api/v3/downloadclient" "$SONARR_KEY" "$SAB_SONARR_PAYLOAD"; then
+            report true "SABnzbd als Download-Client in Sonarr registriert."
+        else
+            report false "SABnzbd als Download-Client in Sonarr registriert"
+        fi
     else
         echo -e "  ${GREEN}✓ SABnzbd bereits in Sonarr registriert.${NC}"
     fi
@@ -392,12 +473,11 @@ EOF
 }
 EOF
 )
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-Api-Key: $RADARR_KEY" \
-            -d "$SAB_RADARR_PAYLOAD" \
-            "http://localhost:${PORT_RADARR}/api/v3/downloadclient" >/dev/null 2>&1 || true
-        echo -e "  ${GREEN}✓ SABnzbd als Download-Client in Radarr registriert.${NC}"
+        if api_post "http://localhost:${PORT_RADARR}/api/v3/downloadclient" "$RADARR_KEY" "$SAB_RADARR_PAYLOAD"; then
+            report true "SABnzbd als Download-Client in Radarr registriert."
+        else
+            report false "SABnzbd als Download-Client in Radarr registriert"
+        fi
     else
         echo -e "  ${GREEN}✓ SABnzbd bereits in Radarr registriert.${NC}"
     fi
@@ -409,195 +489,178 @@ fi
 echo -e "\n${CYAN}▶ Konfiguriere TRaSH-Guides Naming Schemes & DACH Custom Formats...${NC}"
 
 if command -v python3 &>/dev/null; then
-    python3 - "$SONARR_KEY" "$RADARR_KEY" "$PORT_SONARR" "$PORT_RADARR" << 'EOF'
+    python3 - "$SONARR_KEY" "$RADARR_KEY" "$PORT_SONARR" "$PORT_RADARR" << 'PYEOF'
 import sys
 import json
 import urllib.request
-import urllib.error
 
-sonarr_key = sys.argv[1] if len(sys.argv) > 1 else ""
-radarr_key = sys.argv[2] if len(sys.argv) > 2 else ""
-sonarr_port = sys.argv[3] if len(sys.argv) > 3 else "8989"
-radarr_port = sys.argv[4] if len(sys.argv) > 4 else "7878"
+sonarr_key, radarr_key, sonarr_port, radarr_port = (sys.argv[1:5] + ["", "", "8989", "7878"][len(sys.argv[1:5]):])
 
-sonarr_base = f"http://localhost:{sonarr_port}"
-radarr_base = f"http://localhost:{radarr_port}"
+GREEN, YELLOW, NC = "\033[0;32m", "\033[1;33m", "\033[0m"
+
+
+def ok(msg):
+    print(f"  {GREEN}✓ {msg}{NC}")
+
+
+def warn(msg):
+    print(f"  {YELLOW}⚠ {msg}{NC}")
+
 
 def api_request(url, method="GET", data=None, key=""):
-    headers = {
-        "X-Api-Key": key,
-        "Content-Type": "application/json"
-    }
+    headers = {"X-Api-Key": key, "Content-Type": "application/json"}
     encoded = json.dumps(data).encode("utf-8") if data is not None else None
     req = urllib.request.Request(url, data=encoded, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=15) as res:
-            resp_bytes = res.read()
-            return json.loads(resp_bytes) if resp_bytes else {}
+            body = res.read()
+            return json.loads(body) if body else {}
     except Exception:
         return None
 
+
+# "German DL": DL/Dual zusammen mit German – aber NICHT das "DL" aus "WEB-DL"/"WEB.DL"
+GERMAN_DL_REGEX = r"\b(German\b.*(?<!WEB[ ._-])(?<!WEB)\b(DL|Dual)|(?<!WEB[ ._-])(?<!WEB)\b(DL|Dual)\b.*\bGerman)\b"
+REPACK_REGEX = r"\b(Repack\d?|Proper|Rerip)\b"
+
+SCORES = {"German DL": 1500, "German": 1000, "Repack/Proper": 5}
+
+
+def title_cf(name, regex, rename=True):
+    return {
+        "name": name,
+        "includeCustomFormatWhenRenaming": rename,
+        "specifications": [{
+            "name": name,
+            "implementation": "ReleaseTitleSpecification",
+            "negate": False,
+            "required": False,
+            "fields": [{"name": "value", "value": regex}],
+        }],
+    }
+
+
+GERMAN_CF = {
+    "name": "German",
+    "includeCustomFormatWhenRenaming": True,
+    "specifications": [{
+        "name": "German",
+        "implementation": "LanguageSpecification",
+        "negate": False,
+        "required": False,
+        "fields": [{"name": "value", "value": 4}],
+    }],
+}
+
+
+def setup_app(app, base, key):
+    # 1. Custom Formats anlegen bzw. aktualisieren ("German" wird nur angelegt, nicht überschrieben)
+    cfs = api_request(f"{base}/api/v3/customformat", key=key)
+    if not isinstance(cfs, list):
+        warn(f"{app}: Custom Formats konnten nicht gelesen werden – übersprungen.")
+        return
+    by_name = {c.get("name"): c for c in cfs}
+    wanted = [(title_cf("German DL", GERMAN_DL_REGEX), True),
+              (GERMAN_CF, False),
+              (title_cf("Repack/Proper", REPACK_REGEX, rename=False), True)]
+    for cf, update in wanted:
+        existing = by_name.get(cf["name"])
+        if existing is None:
+            res = api_request(f"{base}/api/v3/customformat", method="POST", data=cf, key=key)
+            ok(f"{app}: Custom Format '{cf['name']}' angelegt.") if res else warn(f"{app}: Custom Format '{cf['name']}' konnte nicht angelegt werden.")
+        elif update:
+            cf = dict(cf, id=existing["id"])
+            res = api_request(f"{base}/api/v3/customformat/{existing['id']}", method="PUT", data=cf, key=key)
+            ok(f"{app}: Custom Format '{cf['name']}' aktualisiert.") if res else warn(f"{app}: Custom Format '{cf['name']}' konnte nicht aktualisiert werden.")
+        else:
+            ok(f"{app}: Custom Format '{cf['name']}' bereits vorhanden.")
+
+    # 2. Scores in allen Qualitätsprofilen setzen
+    profiles = api_request(f"{base}/api/v3/qualityprofile", key=key)
+    if not isinstance(profiles, list):
+        warn(f"{app}: Qualitätsprofile konnten nicht gelesen werden.")
+        return
+    failed = 0
+    for p in profiles:
+        for fi in p.get("formatItems", []):
+            if fi.get("name") in SCORES:
+                fi["score"] = SCORES[fi["name"]]
+        p["upgradeAllowed"] = True
+        p["cutoffFormatScore"] = 1500
+        # Radarr: Profilsprache "Any", sonst lehnt Radarr deutsche Releases englischer Filme als falsche Sprache ab
+        if app == "Radarr" and "language" in p:
+            p["language"] = {"id": -1, "name": "Any"}
+        if api_request(f"{base}/api/v3/qualityprofile/{p['id']}", method="PUT", data=p, key=key) is None:
+            failed += 1
+    if failed:
+        warn(f"{app}: {failed} Qualitätsprofil(e) konnten nicht aktualisiert werden.")
+    else:
+        extra = ", Sprache 'Any'" if app == "Radarr" else ""
+        ok(f"{app}: Qualitätsprofile mit DACH-Scoring versehen (German DL +1500, German +1000, Repack/Proper +5{extra}).")
+
+
 # --- SONARR ---
 if sonarr_key:
-    # 1. TRaSH Naming Scheme
-    naming = api_request(f"{sonarr_base}/api/v3/config/naming", key=sonarr_key)
+    base = f"http://localhost:{sonarr_port}"
+    naming = api_request(f"{base}/api/v3/config/naming", key=sonarr_key)
     if isinstance(naming, dict) and "renameEpisodes" in naming:
-        naming["renameEpisodes"] = True
-        naming["replaceIllegalCharacters"] = True
-        naming["standardEpisodeFormat"] = "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Custom Formats }{Quality Full}]{[MediaInfo VideoDynamicRangeType]}[{MediaInfo VideoBitDepth}bit]{[MediaInfo VideoCodec]}[{MediaInfo AudioCodec} { MediaInfo AudioChannels}]{-Release Group}"
-        naming["dailyEpisodeFormat"] = "{Series TitleYear} - {Air-Date} - {Episode CleanTitle} [{Custom Formats }{Quality Full}]{[MediaInfo VideoDynamicRangeType]}[{MediaInfo VideoBitDepth}bit]{[MediaInfo VideoCodec]}[{MediaInfo AudioCodec} { MediaInfo AudioChannels}]{-Release Group}"
-        naming["animeEpisodeFormat"] = "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Custom Formats }{Quality Full}]{[MediaInfo VideoDynamicRangeType]}[{MediaInfo VideoBitDepth}bit]{[MediaInfo VideoCodec]}[{MediaInfo AudioCodec} { MediaInfo AudioChannels}]{-Release Group}"
-        naming["seriesFolderFormat"] = "{Series TitleYear} [tvdb-{TvdbId}]"
-        naming["seasonFolderFormat"] = "Season {season:00}"
-        if api_request(f"{sonarr_base}/api/v3/config/naming", method="PUT", data=naming, key=sonarr_key) is not None:
-            print("  \033[0;32m✓ Sonarr: TRaSH Naming Scheme angewendet (inkl. MediaInfo & Custom Formats).\033[0m")
-
-    # 2. Media Management: downloadPropersAndRepacks
-    mm = api_request(f"{sonarr_base}/api/v3/config/mediamanagement", key=sonarr_key)
+        ep = "[{Custom Formats }{Quality Full}]{[MediaInfo VideoDynamicRangeType]}[{MediaInfo VideoBitDepth}bit]{[MediaInfo VideoCodec]}[{MediaInfo AudioCodec} { MediaInfo AudioChannels}]{-Release Group}"
+        naming.update({
+            "renameEpisodes": True,
+            "replaceIllegalCharacters": True,
+            "standardEpisodeFormat": "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} " + ep,
+            "dailyEpisodeFormat": "{Series TitleYear} - {Air-Date} - {Episode CleanTitle} " + ep,
+            "animeEpisodeFormat": "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} " + ep,
+            # Jellyfin erkennt nur [tvdbid-...] im Ordnernamen
+            "seriesFolderFormat": "{Series TitleYear} [tvdbid-{TvdbId}]",
+            "seasonFolderFormat": "Season {season:00}",
+        })
+        if api_request(f"{base}/api/v3/config/naming", method="PUT", data=naming, key=sonarr_key) is not None:
+            ok("Sonarr: TRaSH Naming Scheme angewendet (Jellyfin-kompatible [tvdbid-…] Ordner).")
+        else:
+            warn("Sonarr: Naming Scheme konnte nicht gesetzt werden.")
+    mm = api_request(f"{base}/api/v3/config/mediamanagement", key=sonarr_key)
     if isinstance(mm, dict) and "downloadPropersAndRepacks" in mm:
         mm["downloadPropersAndRepacks"] = "doNotPrefer"
-        if api_request(f"{sonarr_base}/api/v3/config/mediamanagement", method="PUT", data=mm, key=sonarr_key) is not None:
-            print("  \033[0;32m✓ Sonarr: Propers & Repacks auf 'doNotPrefer' gesetzt.\033[0m")
-
-    # 3. Custom Formats
-    cfs = api_request(f"{sonarr_base}/api/v3/customformat", key=sonarr_key)
-    existing_cf_names = [c.get("name") for c in cfs] if isinstance(cfs, list) else []
-
-    cf_german_dl = {
-        "name": "German DL",
-        "includeCustomFormatWhenRenaming": True,
-        "specifications": [
-            {
-                "name": "German DL",
-                "implementation": "ReleaseTitleSpecification",
-                "negate": False,
-                "required": False,
-                "fields": [{"name": "value", "value": r"\b(German\b.*\b(DL|Dual)|(DL|Dual)\b.*\bGerman)\b"}]
-            }
-        ]
-    }
-    existing_cf_dl = next((c for c in cfs if c.get("name") == "German DL"), None) if isinstance(cfs, list) else None
-    if existing_cf_dl is None:
-        if api_request(f"{sonarr_base}/api/v3/customformat", method="POST", data=cf_german_dl, key=sonarr_key):
-            print("  \033[0;32m✓ Sonarr: Custom Format 'German DL' registriert.\033[0m")
-    else:
-        cf_german_dl["id"] = existing_cf_dl["id"]
-        if api_request(f"{sonarr_base}/api/v3/customformat/{existing_cf_dl['id']}", method="PUT", data=cf_german_dl, key=sonarr_key):
-            print("  \033[0;32m✓ Sonarr: Custom Format 'German DL' aktualisiert.\033[0m")
-
-    if "German" not in existing_cf_names:
-        cf_german = {
-            "name": "German",
-            "includeCustomFormatWhenRenaming": True,
-            "specifications": [
-                {
-                    "name": "German",
-                    "implementation": "LanguageSpecification",
-                    "negate": False,
-                    "required": False,
-                    "fields": [{"name": "value", "value": 4}]
-                }
-            ]
-        }
-        if api_request(f"{sonarr_base}/api/v3/customformat", method="POST", data=cf_german, key=sonarr_key):
-            print("  \033[0;32m✓ Sonarr: Custom Format 'German' registriert.\033[0m")
-    else:
-        print("  \033[0;32m✓ Sonarr: Custom Format 'German' bereits vorhanden.\033[0m")
-
-    # 4. Quality Profiles Scoring
-    profiles = api_request(f"{sonarr_base}/api/v3/qualityprofile", key=sonarr_key)
-    if isinstance(profiles, list):
-        for p in profiles:
-            format_items = p.get("formatItems", [])
-            for fi in format_items:
-                if fi.get("name") == "German DL":
-                    fi["score"] = 1500
-                elif fi.get("name") == "German":
-                    fi["score"] = 1000
-            p["upgradeAllowed"] = True
-            p["cutoffFormatScore"] = 1500
-            api_request(f"{sonarr_base}/api/v3/qualityprofile/{p['id']}", method="PUT", data=p, key=sonarr_key)
-        print("  \033[0;32m✓ Sonarr: Alle Qualitätsprofile mit DACH-Scoring (German DL +1500, German +1000) versehen.\033[0m")
+        if api_request(f"{base}/api/v3/config/mediamanagement", method="PUT", data=mm, key=sonarr_key) is not None:
+            ok("Sonarr: Propers & Repacks auf 'doNotPrefer' gesetzt (Bevorzugung über Custom Format 'Repack/Proper').")
+    setup_app("Sonarr", base, sonarr_key)
 
 # --- RADARR ---
 if radarr_key:
-    # 1. TRaSH Naming Scheme
-    naming = api_request(f"{radarr_base}/api/v3/config/naming", key=radarr_key)
+    base = f"http://localhost:{radarr_port}"
+    naming = api_request(f"{base}/api/v3/config/naming", key=radarr_key)
     if isinstance(naming, dict) and "renameMovies" in naming:
-        naming["renameMovies"] = True
-        naming["replaceIllegalCharacters"] = True
-        naming["standardMovieFormat"] = "{Movie CleanTitle} {(Release Year)} [imdb-{ImdbId}] - {[Custom Formats ]}{[Quality Full]}{[MediaInfo 3D]}{[MediaInfo VideoDynamicRangeType]}[{MediaInfo AudioCodec} { MediaInfo AudioChannels}][{MediaInfo VideoCodec}][-Release Group]"
-        naming["movieFolderFormat"] = "{Movie CleanTitle} ({Release Year}) [imdb-{ImdbId}]"
-        if api_request(f"{radarr_base}/api/v3/config/naming", method="PUT", data=naming, key=radarr_key) is not None:
-            print("  \033[0;32m✓ Radarr: TRaSH Naming Scheme angewendet (inkl. MediaInfo & Custom Formats).\033[0m")
-
-    # 2. Custom Formats
-    cfs = api_request(f"{radarr_base}/api/v3/customformat", key=radarr_key)
-    existing_cf_names = [c.get("name") for c in cfs] if isinstance(cfs, list) else []
-
-    cf_german_dl = {
-        "name": "German DL",
-        "includeCustomFormatWhenRenaming": True,
-        "specifications": [
-            {
-                "name": "German DL",
-                "implementation": "ReleaseTitleSpecification",
-                "negate": False,
-                "required": False,
-                "fields": [{"name": "value", "value": r"\b(German\b.*\b(DL|Dual)|(DL|Dual)\b.*\bGerman)\b"}]
-            }
-        ]
-    }
-    existing_cf_dl = next((c for c in cfs if c.get("name") == "German DL"), None) if isinstance(cfs, list) else None
-    if existing_cf_dl is None:
-        if api_request(f"{radarr_base}/api/v3/customformat", method="POST", data=cf_german_dl, key=radarr_key):
-            print("  \033[0;32m✓ Radarr: Custom Format 'German DL' registriert.\033[0m")
-    else:
-        cf_german_dl["id"] = existing_cf_dl["id"]
-        if api_request(f"{radarr_base}/api/v3/customformat/{existing_cf_dl['id']}", method="PUT", data=cf_german_dl, key=radarr_key):
-            print("  \033[0;32m✓ Radarr: Custom Format 'German DL' aktualisiert.\033[0m")
-
-    if "German" not in existing_cf_names:
-        cf_german = {
-            "name": "German",
-            "includeCustomFormatWhenRenaming": True,
-            "specifications": [
-                {
-                    "name": "German",
-                    "implementation": "LanguageSpecification",
-                    "negate": False,
-                    "required": False,
-                    "fields": [{"name": "value", "value": 4}]
-                }
-            ]
-        }
-        if api_request(f"{radarr_base}/api/v3/customformat", method="POST", data=cf_german, key=radarr_key):
-            print("  \033[0;32m✓ Radarr: Custom Format 'German' registriert.\033[0m")
-    else:
-        print("  \033[0;32m✓ Radarr: Custom Format 'German' bereits vorhanden.\033[0m")
-
-    # 3. Quality Profiles Scoring
-    profiles = api_request(f"{radarr_base}/api/v3/qualityprofile", key=radarr_key)
-    if isinstance(profiles, list):
-        for p in profiles:
-            format_items = p.get("formatItems", [])
-            for fi in format_items:
-                if fi.get("name") == "German DL":
-                    fi["score"] = 1500
-                elif fi.get("name") == "German":
-                    fi["score"] = 1000
-            p["upgradeAllowed"] = True
-            p["cutoffFormatScore"] = 1500
-            api_request(f"{radarr_base}/api/v3/qualityprofile/{p['id']}", method="PUT", data=p, key=radarr_key)
-        print("  \033[0;32m✓ Radarr: Alle Qualitätsprofile mit DACH-Scoring (German DL +1500, German +1000) versehen.\033[0m")
-
-EOF
+        naming.update({
+            "renameMovies": True,
+            "replaceIllegalCharacters": True,
+            "standardMovieFormat": "{Movie CleanTitle} {(Release Year)} [imdbid-{ImdbId}] - {[Custom Formats]}{[Quality Full]}{[MediaInfo 3D]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}",
+            # Jellyfin erkennt nur [imdbid-...] im Ordnernamen
+            "movieFolderFormat": "{Movie CleanTitle} ({Release Year}) [imdbid-{ImdbId}]",
+        })
+        if api_request(f"{base}/api/v3/config/naming", method="PUT", data=naming, key=radarr_key) is not None:
+            ok("Radarr: TRaSH Naming Scheme angewendet (Jellyfin-kompatible [imdbid-…] Ordner).")
+        else:
+            warn("Radarr: Naming Scheme konnte nicht gesetzt werden.")
+    mm = api_request(f"{base}/api/v3/config/mediamanagement", key=radarr_key)
+    if isinstance(mm, dict) and "downloadPropersAndRepacks" in mm:
+        mm["downloadPropersAndRepacks"] = "doNotPrefer"
+        if api_request(f"{base}/api/v3/config/mediamanagement", method="PUT", data=mm, key=radarr_key) is not None:
+            ok("Radarr: Propers & Repacks auf 'doNotPrefer' gesetzt (Bevorzugung über Custom Format 'Repack/Proper').")
+    setup_app("Radarr", base, radarr_key)
+PYEOF
 else
     echo -e "  ${YELLOW}Hinweis: python3 nicht gefunden – überspringe erweiterte Custom Formats & Profile-Scoring.${NC}"
+fi
+
+if [ "$FAILURES" -gt 0 ]; then
+    echo -e "\n${YELLOW}${BOLD}⚠ FERTIG MIT ${FAILURES} FEHLER(N) – siehe Meldungen oben.${NC}"
+    echo -e "Tipp: Laufen alle Container (docker compose ps)? Danach kannst du das Skript gefahrlos erneut ausführen – bereits Eingerichtetes wird übersprungen.\n"
+    exit 1
 fi
 
 echo -e "\n${GREEN}${BOLD}🎉 FERTIG! ALLE MEDIEN-APPS WURDEN ERFOLGREICH VERKNÜPFT!${NC}"
 echo -e "✓ Prowlarr synchronisiert Indexer an Sonarr & Radarr (fullSync)."
 echo -e "✓ Root-Folder (/data/media) und Downloader-Kategorien sind eingerichtet."
-echo -e "✓ TRaSH-Guides Naming Scheme & DACH Custom Formats (German DL +1500, German +1000) aktiv."
+echo -e "✓ TRaSH-Guides Naming Scheme & DACH Custom Formats (German DL +1500, German +1000, Repack/Proper +5) aktiv."
 echo -e "✓ Sobald du in Prowlarr einen Indexer hinterlegst, ist dein Stack sofort einsatzbereit!\n"

@@ -8,7 +8,7 @@ Der Usenet-Provider ist der grundlegende Baustein deines Setups. Er gewährt dir
 
 ### Worauf sollte man bei der Auswahl achten?
 
-* **Retention (Vorhaltezeit):** Die Retention bezeichnet die Zeitspanne, über die der Provider Dateien auf seinen Servern speichert. Je länger die Retention, desto höher die Wahrscheinlichkeit, dass auch ältere Dateien noch vollständig heruntergeladen werden können. Moderne Premium-Provider bieten oft eine Retention von 15+ Jahren (über 5.800 Tage).
+* **Retention (Vorhaltezeit):** Die Retention bezeichnet die Zeitspanne, über die der Provider Dateien auf seinen Servern speichert. Je länger die Retention, desto höher die Wahrscheinlichkeit, dass auch ältere Dateien noch vollständig heruntergeladen werden können. Moderne Premium-Provider bieten oft eine Retention von 16+ Jahren (über 6.000 Tage).
 * **Geschwindigkeit & Verbindungen:** Die Geschwindigkeit sollte deiner maximalen Internet-Bandbreite entsprechen. Achte zudem auf die Anzahl der gleichzeitig erlaubten Verbindungen (ca. 15–30 reichen für fast alle Leitungen völlig aus).
 * **Sicherheit (SSL/TLS):** Stelle sicher, dass der Provider eine verschlüsselte Verbindung (SSL/TLS über Port 563 oder 443) anbietet. Dies schützt deine Privatsphäre, indem es die übertragenen Daten vor deinem Internetanbieter verbirgt.
 * **Preis & Deals:** Die Kosten variieren je nach Retention und Vertragslaufzeit. Über spezielle Aktionen liegen gute Flatrates oft bei ca. 2,50–4,00 € pro Monat.
@@ -31,7 +31,7 @@ Ein Indexer ist die Suchmaschine für das Usenet. Da moderne Uploads verschlüss
 
 ### Öffentlich, Privat oder Foren-Boards?
 
-* **Öffentliche Indexer:** Frei zugänglich, bieten jedoch kaum passwortgeschützte oder moderierte Releases und sind für automatisierte Setups kaum geeignet.
+* **Öffentliche Indexer:** Frei zugänglich, aber kaum moderiert: Viele Treffer sind passwortgeschützt, unvollständig oder Fakes. Für automatisierte Setups sind sie daher kaum geeignet.
 * **Private Indexer (mit API):** Für automatisierte PVR-Tools (Sonarr, Radarr, Prowlarr) sind private Indexer mit **API-Zugang (Newznab)** essenziell. Sie bieten hohe Zuverlässigkeit, strukturierte Kategorien und saubere Releases.
 * **Usenet-Boards (Foren):** Foren-Communities teilen manuell erstellte NZB-Dateien. Sie eignen sich hervorragend für manuelle Suchen nach seltenem deutschem Content, bieten in der Regel jedoch keinen automatisierten API-Zugriff für Sonarr/Radarr.
 
@@ -39,10 +39,16 @@ Ein Indexer ist die Suchmaschine für das Usenet. Da moderne Uploads verschlüss
 
 ### Empfehlenswerte Indexer
 
+> [!NOTE]
+> **Stand: November 2026.** Registrierungsstatus, Preise und Namen von Indexern ändern sich häufig – prüfe die Angaben vor der Anmeldung auf der jeweiligen Seite.
+
+> [!NOTE]
+> **Stand: November 2026.** Registrierungsstatus, Preise und Namen von Indexern ändern sich häufig – prüfe die Angaben vor der Anmeldung auf der jeweiligen Seite.
+
 #### Private Indexer mit Fokus auf deutschem Content
 
 * **Treasure-Maps (ehemals SceneNZBs):** Der wichtigste und umfangreichste Indexer für deutsche Produktionen, Synchronisationen und German DL Releases. Die Registrierung ist in der Regel dauerhaft geöffnet.
-* **videothek.io:** Etablierter Indexer mit starkem Fokus auf deutschem Content (Filme und Serien). Die Registrierung ist offen und er bietet hervorragende Prowlarr- und Newznab-API-Unterstützung.
+* **videothek.io:** Etablierter Indexer mit starkem Fokus auf deutschsprachigem Content. Nach einem umfassenden Relaunch bietet die Plattform eine moderne Web-UI und deckt neben Filmen und Serien nun auch Audio-Inhalte (Musik und Hörbücher) ab. Die Registrierung ist offen und er bietet hervorragende Prowlarr- und Newznab-API-Unterstützung.
 * **NewzBay:** Spezialisiert auf deutschen Content. Die Registrierung ist meist geschlossen (Zugang nur via User-Invite).
 * **NZB.life:** Gute Ergänzung für deutschsprachige Veröffentlichungen.
 
@@ -58,6 +64,6 @@ Zu den bekanntesten deutschen Boards zählen **Fileleechers**, **Sky of Usenet**
 
 ---
 
-| ⬅️ Vorheriges Kapitel | 🧭 Inhaltsverzeichnis | ➡️ Nächstes Kapitel |
+| Vorheriges Kapitel | Inhaltsverzeichnis | Nächstes Kapitel |
 | :--- | :---: | ---: |
-| ⬅️ [**1.0 Grundlagen**](../Grundlagen/Grundlagen.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**3.0 Docker Stack**](../Docker%20Compose%20Stack/Docker%20Compose%20Stack.md) ➔ |
+| [**1.0 Grundlagen**](../Grundlagen/Grundlagen.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**3.0 Docker Stack**](../Docker%20Compose%20Stack/Docker%20Compose%20Stack.md) |

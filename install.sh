@@ -16,6 +16,8 @@ CLI_VPN=""
 CLI_VPN_PROVIDER=""
 CLI_WG_KEY=""
 CLI_WG_IP=""
+CLI_WG_ENDPOINT=""
+CLI_WG_PUBKEY=""
 CLI_OVPN_USER=""
 CLI_OVPN_PASS=""
 CLI_VPN_COUNTRIES=""
@@ -82,6 +84,22 @@ while [ "$#" -gt 0 ]; do
             ;;
         --wireguard-ip)
             CLI_WG_IP="${2:-}"
+            shift 2
+            ;;
+        --wireguard-endpoint=?*)
+            CLI_WG_ENDPOINT="${1#*=}"
+            shift
+            ;;
+        --wireguard-endpoint)
+            CLI_WG_ENDPOINT="${2:-}"
+            shift 2
+            ;;
+        --wireguard-public-key=?*)
+            CLI_WG_PUBKEY="${1#*=}"
+            shift
+            ;;
+        --wireguard-public-key)
+            CLI_WG_PUBKEY="${2:-}"
             shift 2
             ;;
         --openvpn-user=?*)
@@ -172,6 +190,8 @@ while [ "$#" -gt 0 ]; do
             echo "  --vpn-provider <mullvad|...>   VPN-Provider (mullvad, protonvpn, surfshark, ivpn, custom)."
             echo "  --wireguard-key <key>          WireGuard Private Key für Gluetun."
             echo "  --wireguard-ip <ip>            Zugewiesene WireGuard-IP (z. B. 10.64.0.1/32)."
+            echo "  --wireguard-endpoint <ip:port> Nur bei Provider 'custom': Endpunkt des WireGuard-Servers."
+            echo "  --wireguard-public-key <key>   Nur bei Provider 'custom': Public Key des WireGuard-Servers."
             echo "  --openvpn-user <user>          OpenVPN Benutzername."
             echo "  --openvpn-pass <pass>          OpenVPN Passwort."
             echo "  --vpn-countries <countries>    VPN Server-Länder (z. B. 'Netherlands,Germany')."
@@ -191,27 +211,31 @@ while [ "$#" -gt 0 ]; do
 done
 
 # Benutzereingaben sicherstellen – unterstützt Pipes, Terminals und non-interactive Modus:
+# Wichtig: Bei 'curl ... | bash' ist stdin das Skript selbst. Eingaben daher
+# immer zuerst vom Terminal (/dev/tty) lesen, sonst würde 'read' Skriptzeilen verschlucken.
 read_input() {
     if [ "$DRY_RUN" = true ] || [ "$NON_INTERACTIVE" = true ]; then
         return 0
-    elif [ ! -t 0 ]; then
-        read -r "$@" || true
     elif (exec < /dev/tty) 2>/dev/null; then
         read -r "$@" < /dev/tty || true
-    else
+    elif [ -t 0 ]; then
         read -r "$@" || true
+    else
+        echo -e "\n\033[0;31mFehler: Kein Terminal für Eingaben verfügbar. Nutze '-y' für eine Installation ohne Rückfragen.\033[0m" >&2
+        exit 1
     fi
 }
 
 read_secret() {
     if [ "$DRY_RUN" = true ] || [ "$NON_INTERACTIVE" = true ]; then
         return 0
-    elif [ ! -t 0 ]; then
-        read -r -s "$@" || true
     elif (exec < /dev/tty) 2>/dev/null; then
         read -r -s "$@" < /dev/tty || true
-    else
+    elif [ -t 0 ]; then
         read -r -s "$@" || true
+    else
+        echo -e "\n\033[0;31mFehler: Kein Terminal für Eingaben verfügbar. Nutze '-y' für eine Installation ohne Rückfragen.\033[0m" >&2
+        exit 1
     fi
 }
 
@@ -296,7 +320,7 @@ if ! command -v curl &>/dev/null; then
     if command -v apt-get &>/dev/null; then
         $SUDO apt-get update -qq && $SUDO apt-get install -y curl ca-certificates || true
     elif command -v pacman &>/dev/null; then
-        $SUDO pacman -Sy --noconfirm --overwrite "*" curl ca-certificates || true
+        $SUDO pacman -Syu --needed --noconfirm curl ca-certificates || true
     elif command -v dnf &>/dev/null; then
         $SUDO dnf install -y curl ca-certificates || true
     elif command -v zypper &>/dev/null; then
@@ -318,7 +342,7 @@ if ! command -v docker &> /dev/null; then
             echo -e "${CYAN}Installiere Docker für ${DISTRO_NAME}...${NC}"
             if command -v pacman &> /dev/null; then
                 echo -e "${CYAN}Arch Linux Familie erkannt: Installiere Docker via pacman...${NC}"
-                $SUDO pacman -Sy --noconfirm --overwrite "*" docker docker-compose glibc libseccomp || true
+                $SUDO pacman -Syu --needed --noconfirm docker docker-compose || true
             elif command -v zypper &> /dev/null; then
                 echo -e "${CYAN}openSUSE Familie erkannt: Installiere Docker via zypper...${NC}"
                 $SUDO zypper --non-interactive install docker docker-compose docker-compose-switch 2>/dev/null || $SUDO zypper --non-interactive install docker docker-compose || true
@@ -367,7 +391,7 @@ fi
 # python3 für automatisierte API-Verknüpfungen (link-apps.sh) sicherstellen
 if [ "$DRY_RUN" = false ] && ! command -v python3 &>/dev/null; then
     echo -e "${CYAN}python3 wird für Automatisierungsskripte benötigt. Installiere python3...${NC}"
-    if command -v pacman &>/dev/null; then $SUDO pacman -S --noconfirm --overwrite "*" python || true;
+    if command -v pacman &>/dev/null; then $SUDO pacman -S --needed --noconfirm python || true;
     elif command -v zypper &>/dev/null; then $SUDO zypper --non-interactive install python3 || true;
     elif command -v apk &>/dev/null; then $SUDO apk add --no-cache python3 || true;
     elif command -v dnf &>/dev/null; then $SUDO dnf install -y python3 || true;
@@ -388,7 +412,7 @@ elif [ "$DRY_RUN" = true ]; then
 else
     echo -e "${YELLOW}Docker Compose Plugin fehlt. Installiere docker-compose-plugin...${NC}"
     if command -v pacman &> /dev/null; then
-        $SUDO pacman -Sy --noconfirm --overwrite "*" docker-compose || true
+        $SUDO pacman -S --needed --noconfirm docker-compose || true
     elif command -v zypper &> /dev/null; then
         $SUDO zypper --non-interactive install docker-compose docker-compose-switch 2>/dev/null || $SUDO zypper --non-interactive install docker-compose || true
     elif command -v apk &> /dev/null; then
@@ -451,7 +475,13 @@ fi
 # Prüfe Hardwarebeschleunigung (/dev/dri für Intel QuickSync / VAAPI / GPU)
 DRI_PRESENT=false
 RENDER_GID=""
-if [ -d "/dev/dri" ]; then
+IS_RPI=false
+if grep -qi "raspberry pi" /proc/device-tree/model 2>/dev/null; then
+    IS_RPI=true
+fi
+if [ "$IS_RPI" = true ]; then
+    echo -e "${CYAN}ℹ️  Raspberry Pi erkannt: Jellyfin unterstützt hier keine Hardware-Transkodierung – setze auf Direct Play.${NC}"
+elif [ -d "/dev/dri" ]; then
     DRI_PRESENT=true
     if [ -e /dev/dri/renderD128 ]; then
         RENDER_GID=$(stat -c '%g' /dev/dri/renderD128 2>/dev/null || true)
@@ -462,7 +492,7 @@ if [ -d "/dev/dri" ]; then
     if [ -z "$RENDER_GID" ]; then
         RENDER_GID=$(getent group video 2>/dev/null | cut -d: -f3 || true)
     fi
-    echo -e "${GREEN}✓ Hardware-Transcoding erkannt (/dev/dri) – GPU-Beschleunigung wird für Jellyfin aktiviert.${NC}"
+    echo -e "${GREEN}✓ Grafikeinheit erkannt (/dev/dri) – wird für Hardware-Transkodierung an Jellyfin durchgereicht.${NC}"
 fi
 
 # ------------------------------------------------------------------------------
@@ -549,6 +579,9 @@ WIREGUARD_PRIVATE_KEY=""
 WIREGUARD_ADDRESSES=""
 OPENVPN_USER=""
 OPENVPN_PASS=""
+WG_ENDPOINT_IP=""
+WG_ENDPOINT_PORT=""
+WG_PUBLIC_KEY=""
 VPN_COUNTRIES=""
 LAN_SUBNET=""
 
@@ -615,8 +648,8 @@ if [ "$VPN_MODE_CHOICE" = "2" ]; then
                     read_input -p "Füge deinen WireGuard Private Key ein: " WIREGUARD_PRIVATE_KEY
                     if [ -z "${WIREGUARD_PRIVATE_KEY:-}" ]; then
                         if [ "$NON_INTERACTIVE" = true ]; then
-                            WIREGUARD_PRIVATE_KEY="c29tZXJhbmRvbXdpcmVndWFyZHByaXZhdGVrZXkxMjM0NTY="
-                            break
+                            echo -e "${RED}Fehler: Im Modus '-y' muss der WireGuard Private Key per '--wireguard-key' übergeben werden.${NC}"
+                            exit 1
                         fi
                         echo -e "${YELLOW}⚠️  Der WireGuard Private Key darf nicht leer sein, da Gluetun sonst nicht starten kann.${NC}"
                     fi
@@ -628,15 +661,37 @@ if [ "$VPN_MODE_CHOICE" = "2" ]; then
                 read_input -p "Deine zugewiesene WireGuard-IP (z. B. 10.64.0.1/32): " WIREGUARD_ADDRESSES
             fi
             WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES:-"10.64.0.1/32"}
+
+            # Eigener WireGuard-Server ('custom') braucht Endpunkt und Server-Public-Key
+            if [ "$VPN_PROVIDER" = "custom" ]; then
+                WG_ENDPOINT="$CLI_WG_ENDPOINT"
+                WG_PUBLIC_KEY="$CLI_WG_PUBKEY"
+                [ -z "$WG_ENDPOINT" ] && read_input -p "Endpunkt des WireGuard-Servers (IP:Port, z. B. 203.0.113.10:51820): " WG_ENDPOINT
+                [ -z "$WG_PUBLIC_KEY" ] && read_input -p "Public Key des WireGuard-Servers: " WG_PUBLIC_KEY
+                WG_ENDPOINT_IP="${WG_ENDPOINT%:*}"
+                WG_ENDPOINT_PORT="${WG_ENDPOINT##*:}"
+                [ "$WG_ENDPOINT_PORT" = "$WG_ENDPOINT" ] && WG_ENDPOINT_PORT="51820"
+                if [ -z "$WG_ENDPOINT_IP" ] || [ -z "$WG_PUBLIC_KEY" ]; then
+                    echo -e "${RED}Fehler: Für einen eigenen WireGuard-Server ('custom') werden Endpunkt und Public Key benötigt.${NC}"
+                    exit 1
+                fi
+            fi
         fi
     fi
 
-    if [ -n "$CLI_VPN_COUNTRIES" ]; then
-        VPN_COUNTRIES="$CLI_VPN_COUNTRIES"
-    else
-        read_input -p "Gewünschte VPN Server-Länder [Standard: Netherlands,Germany]: " VPN_COUNTRIES
+    if [ "$VPN_PROVIDER" = "custom" ] && [ "$VPN_TYPE" = "openvpn" ]; then
+        echo -e "${YELLOW}⚠️  'custom' mit OpenVPN benötigt eine eigene .ovpn-Datei (OPENVPN_CUSTOM_CONFIG), die der Installer nicht einrichtet.${NC}"
+        echo -e "${YELLOW}   Siehe: https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/custom.md${NC}"
     fi
-    VPN_COUNTRIES=${VPN_COUNTRIES:-"Netherlands,Germany"}
+
+    if [ "$VPN_PROVIDER" != "custom" ]; then
+        if [ -n "$CLI_VPN_COUNTRIES" ]; then
+            VPN_COUNTRIES="$CLI_VPN_COUNTRIES"
+        else
+            read_input -p "Gewünschte VPN Server-Länder [Standard: Netherlands,Germany]: " VPN_COUNTRIES
+        fi
+        VPN_COUNTRIES=${VPN_COUNTRIES:-"Netherlands,Germany"}
+    fi
 
     # Lokales Heimnetzwerk für Gluetun Firewall ermitteln
     DEFAULT_IFACE=$(ip route show default 2>/dev/null | awk '{print $5}' | head -n 1 || true)
@@ -674,9 +729,9 @@ echo -e "▶ SCHRITT 3: Möchtest du Tailscale für sicheren Fernzugriff nutzen?
 echo -e "==================================================================${NC}"
 echo -e "  Tailscale ermöglicht den verschlüsselten Zugriff auf Jellyfin, Seerr"
 echo -e "  und deinen gesamten Stack von unterwegs (Smartphone, Laptop etc.),"
-echo -e "  ganz ohne unsichere Router-Portweiterleitungen einrichten zu müssen."
+echo -e "  ohne Webinterfaces ins Internet zu öffnen (keine Portweiterleitung nötig)."
 echo -e "  📖 Dokumentation & DERP-Direct-Play Ratgeber:"
-echo -e "  ${CYAN}https://github.com/KAiSER086/Usenet-Kompass/blob/main/Docker%20Compose%20Stack/VPNs.md#43-tailscale-dienst-auf-dem-host-system-hinzuf%C3%BCgen${NC}\n"
+echo -e "  ${CYAN}https://github.com/KAiSER086/Usenet-Kompass/blob/main/Docker%20Compose%20Stack/VPNs.md#43-optional-tailscale-dienst-auf-dem-host-system-hinzuf%C3%BCgen${NC}\n"
 
 TAILSCALE_DETECTED_IP=$(tailscale ip -4 2>/dev/null || true)
 WANT_TAILSCALE=false
@@ -863,7 +918,8 @@ if [ "$SELINUX_ENFORCING" = true ]; then
 fi
 
 # Berechtigungen sicherstellen
-chmod -R 755 "$INSTALL_DIR/data" || true
+find "$INSTALL_DIR/data" -type d -exec chmod 775 {} + 2>/dev/null || true
+find "$INSTALL_DIR/data" -type f -exec chmod 664 {} + 2>/dev/null || true
 echo -e "${GREEN}✓ Ordnerstruktur erfolgreich unter $INSTALL_DIR/data angelegt.${NC}"
 
 # ------------------------------------------------------------------------------
@@ -871,6 +927,15 @@ echo -e "${GREEN}✓ Ordnerstruktur erfolgreich unter $INSTALL_DIR/data angelegt
 # 6.0 .ENV & DOCKER-COMPOSE.YML GENERIEREN
 # ------------------------------------------------------------------------------
 echo -e "${CYAN}▶ Generiere maßgeschneiderte .env und docker-compose.yml...${NC}"
+
+# Bestehende Konfiguration nicht still überschreiben – vorher sichern
+BACKUP_SUFFIX="bak-$(date +%Y%m%d-%H%M%S)"
+for f in .env docker-compose.yml; do
+    if [ -f "$INSTALL_DIR/$f" ] && [ "$DRY_RUN" = false ]; then
+        cp -p "$INSTALL_DIR/$f" "$INSTALL_DIR/$f.$BACKUP_SUFFIX"
+        echo -e "${YELLOW}ℹ️  Bestehende $f gesichert als $f.$BACKUP_SUFFIX${NC}"
+    fi
+done
 
 # 6.1 .env-Datei generieren
 cat <<EOF > "$INSTALL_DIR/.env"
@@ -905,18 +970,29 @@ EOF
 
 if [ "$VPN_TYPE" = "wireguard" ]; then
 cat <<EOF >> "$INSTALL_DIR/.env"
-WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+WIREGUARD_PRIVATE_KEY='${WIREGUARD_PRIVATE_KEY}'
 WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES}
 EOF
+if [ "$VPN_PROVIDER" = "custom" ]; then
+cat <<EOF >> "$INSTALL_DIR/.env"
+VPN_ENDPOINT_IP=${WG_ENDPOINT_IP}
+VPN_ENDPOINT_PORT=${WG_ENDPOINT_PORT}
+WIREGUARD_PUBLIC_KEY='${WG_PUBLIC_KEY}'
+EOF
+fi
 else
 cat <<EOF >> "$INSTALL_DIR/.env"
-OPENVPN_USER=${OPENVPN_USER}
-OPENVPN_PASSWORD=${OPENVPN_PASS}
+OPENVPN_USER='${OPENVPN_USER}'
+OPENVPN_PASSWORD='${OPENVPN_PASS}'
 EOF
 fi
 
+if [ "$VPN_PROVIDER" != "custom" ]; then
 cat <<EOF >> "$INSTALL_DIR/.env"
 SERVER_COUNTRIES=${VPN_COUNTRIES}
+EOF
+fi
+cat <<EOF >> "$INSTALL_DIR/.env"
 FIREWALL_OUTBOUND_SUBNETS=${LAN_SUBNET}
 EOF
 fi
@@ -954,6 +1030,13 @@ cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - WIREGUARD_PRIVATE_KEY=\${WIREGUARD_PRIVATE_KEY}
       - WIREGUARD_ADDRESSES=\${WIREGUARD_ADDRESSES}
 EOF
+if [ "$VPN_PROVIDER" = "custom" ]; then
+cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
+      - VPN_ENDPOINT_IP=\${VPN_ENDPOINT_IP}
+      - VPN_ENDPOINT_PORT=\${VPN_ENDPOINT_PORT}
+      - WIREGUARD_PUBLIC_KEY=\${WIREGUARD_PUBLIC_KEY}
+EOF
+fi
 else
 cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - OPENVPN_USER=\${OPENVPN_USER}
@@ -961,8 +1044,12 @@ cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
 EOF
 fi
 
+if [ "$VPN_PROVIDER" != "custom" ]; then
 cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - SERVER_COUNTRIES=\${SERVER_COUNTRIES}
+EOF
+fi
+cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - FIREWALL_OUTBOUND_SUBNETS=\${FIREWALL_OUTBOUND_SUBNETS}
       - TZ=\${TZ}
       - PUID=\${PUID}
@@ -990,7 +1077,8 @@ cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - \${DATA_DIR}:/data
     restart: unless-stopped
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
     network_mode: "service:gluetun"
 
   # --- Arr-Stack (Automation & Indexer) ---
@@ -1006,7 +1094,8 @@ cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - \${CONFIG_DIR}/prowlarr:/config
     network_mode: "service:gluetun"
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
     restart: unless-stopped
 
   sonarr:
@@ -1022,8 +1111,10 @@ cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - \${DATA_DIR}:/data
     network_mode: "service:gluetun"
     depends_on:
-      - gluetun
-      - ${SELECTED_DOWNLOADER}
+      gluetun:
+        condition: service_healthy
+      ${SELECTED_DOWNLOADER}:
+        condition: service_started
     restart: unless-stopped
 
   radarr:
@@ -1039,8 +1130,10 @@ cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
       - \${DATA_DIR}:/data
     network_mode: "service:gluetun"
     depends_on:
-      - gluetun
-      - ${SELECTED_DOWNLOADER}
+      gluetun:
+        condition: service_healthy
+      ${SELECTED_DOWNLOADER}:
+        condition: service_started
     restart: unless-stopped
 EOF
 
@@ -1261,7 +1354,12 @@ fi
 if [[ "$START_NOW" =~ ^[jJyY]$ ]]; then
     # Berechtigungen vor dem Containerstart an den Zielbenutzer übergeben
     if [[ "$RUN_DOCKER_CMD" == *"sudo"* ]] || [ "$(id -u)" -eq 0 ]; then
-        $SUDO chown -R "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR" 2>/dev/null || true
+        $SUDO chown -R "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/config" "$INSTALL_DIR/data" 2>/dev/null || true
+        $SUDO chown "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/.env" "$INSTALL_DIR/docker-compose.yml" 2>/dev/null || true
+    fi
+    # Seerr läuft im Container fest als Benutzer 'node' (UID/GID 1000) und ignoriert PUID/PGID
+    if [ "$(stat -c '%u' "$INSTALL_DIR/config/seerr" 2>/dev/null)" != "1000" ]; then
+        chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || $SUDO chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || true
     fi
     echo -e "${CYAN}Starte Docker Stack via '$RUN_DOCKER_CMD up -d'...${NC}"
     $RUN_DOCKER_CMD up -d
@@ -1270,6 +1368,7 @@ if [[ "$START_NOW" =~ ^[jJyY]$ ]]; then
     # --- 7.1 STATUS-CHECK (VPN-LEAK-TEST ODER DIREKT-MODUS) ---
     if [ "$USE_VPN" = true ]; then
         echo -e "${CYAN}⏳ Warte kurz auf VPN-Tunnelverbindung für den Sicherheits-Check...${NC}"
+        HOST_IP=$(curl -fsS --max-time 8 https://ipinfo.io/ip 2>/dev/null | tr -d '[:space:]' || true)
         VPN_JSON=""
         for _ in {1..10}; do
             VPN_JSON=$($DOCKER_BIN exec gluetun wget -qO- --timeout=5 https://ipinfo.io/json 2>/dev/null || true)
@@ -1285,13 +1384,25 @@ if [[ "$START_NOW" =~ ^[jJyY]$ ]]; then
             VPN_COUNTRY=$(echo "$VPN_JSON" | grep -oPm1 '(?<="country": ")[^"]+' 2>/dev/null || echo "$VPN_JSON" | sed -n 's/.*"country": "\([^"]*\)".*/\1/p' 2>/dev/null || true)
             VPN_ORG=$(echo "$VPN_JSON" | grep -oPm1 '(?<="org": ")[^"]+' 2>/dev/null || echo "$VPN_JSON" | sed -n 's/.*"org": "\([^"]*\)".*/\1/p' 2>/dev/null || true)
 
-            echo -e "${GREEN}=================================================================="
-            echo -e "          🔒  VPN-LEAK-TEST: ERFOLGREICH BESTANDEN!               "
-            echo -e "==================================================================${NC}"
-            echo -e "  ${BOLD}Öffentliche VPN-IP:${NC}  ${GREEN}${BOLD}${VPN_IP}${NC}"
-            echo -e "  ${BOLD}Server-Standort:${NC}     ${VPN_CITY} (${VPN_COUNTRY})"
-            echo -e "  ${BOLD}Provider / ISP:${NC}      ${VPN_ORG}"
-            echo -e "  ${GREEN}✓ Deine echte Internet-IP ist zu 100% maskiert und geschützt.${NC}\n"
+            if [ -n "$HOST_IP" ] && [ "$HOST_IP" = "$VPN_IP" ]; then
+                echo -e "${RED}=================================================================="
+                echo -e "          ⚠️  VPN-LEAK-TEST: FEHLGESCHLAGEN!                      "
+                echo -e "==================================================================${NC}"
+                echo -e "  ${RED}Gluetun nutzt dieselbe öffentliche IP wie dein Server (${HOST_IP}).${NC}"
+                echo -e "  ${RED}Prüfe die Gluetun-Logs: ${BOLD}docker logs gluetun${NC}\n"
+            else
+                echo -e "${GREEN}=================================================================="
+                echo -e "          🔒  VPN-LEAK-TEST: ERFOLGREICH BESTANDEN!               "
+                echo -e "==================================================================${NC}"
+                echo -e "  ${BOLD}Öffentliche VPN-IP:${NC}  ${GREEN}${BOLD}${VPN_IP}${NC}"
+                echo -e "  ${BOLD}Server-Standort:${NC}     ${VPN_CITY} (${VPN_COUNTRY})"
+                echo -e "  ${BOLD}Provider / ISP:${NC}      ${VPN_ORG}"
+                if [ -n "$HOST_IP" ]; then
+                    echo -e "  ${GREEN}✓ Die VPN-IP unterscheidet sich von deiner echten Server-IP (${HOST_IP}).${NC}\n"
+                else
+                    echo -e "  ${YELLOW}ℹ️  Echte Server-IP konnte nicht ermittelt werden – bitte vergleiche selbst.${NC}\n"
+                fi
+            fi
         else
             echo -e "${YELLOW}ℹ️  VPN-Tunnel baut sich noch im Hintergrund auf (Handshake läuft).${NC}\n"
         fi
@@ -1299,9 +1410,9 @@ if [[ "$START_NOW" =~ ^[jJyY]$ ]]; then
         echo -e "${GREEN}=================================================================="
         echo -e "          ⚡  DIREKT-MODUS AKTIV (SSL/TLS VERSCHLÜSSELT)           "
         echo -e "==================================================================${NC}"
-        echo -e "  ${BOLD}Verschlüsselung:${NC}     Ende-zu-Ende via SSL/TLS (Port 563)"
+        echo -e "  ${BOLD}Verschlüsselung:${NC}     TLS zum Provider (im Downloader SSL + Port 563 aktivieren)"
         echo -e "  ${BOLD}Netzwerkmodus:${NC}       Native Leitungsgeschwindigkeit ohne VPN-Tunnel"
-        echo -e "  ${GREEN}✓ Downloads sind gegenüber deinem ISP und Dritten vollkommen verschlüsselt.${NC}\n"
+        echo -e "  ${GREEN}✓ Mit aktiviertem SSL sieht dein ISP nur die Verbindung zum News-Server, nicht die Inhalte.${NC}\n"
     fi
 
     # --- 7.2 AUTOMATISCHES APP-LINKING ANBIETEN ---
@@ -1386,9 +1497,9 @@ echo -e "🔍 ${BOLD}Prowlarr (Indexer-Hub):${NC}          http://${SERVER_IP}:$
 echo -e "${CYAN}=================================================================="
 if [ "$WANT_TAILSCALE" = true ] && [ -n "$TAILSCALE_IP" ]; then
     echo -e "${YELLOW}⚡ Performance-Tipp für Jellyfin via Tailscale:${NC}"
-    echo -e "   Leite im Heim-Router UDP-Port 41641 an diesen Server weiter, um gedrosselte"
+    echo -e "   Optional: Leite im Heim-Router UDP-Port 41641 an diesen Server weiter, um gedrosselte"
     echo -e "   DERP-Relays zu umgehen und maximale Videoqualität (Direct Play) zu erzielen."
-    echo -e "   Details: ${CYAN}https://github.com/KAiSER086/Usenet-Kompass/blob/main/Docker%20Compose%20Stack/VPNs.md#43-tailscale-dienst-auf-dem-host-system-hinzuf%C3%BCgen${NC}\n"
+    echo -e "   Details: ${CYAN}https://github.com/KAiSER086/Usenet-Kompass/blob/main/Docker%20Compose%20Stack/VPNs.md#43-optional-tailscale-dienst-auf-dem-host-system-hinzuf%C3%BCgen${NC}\n"
 fi
 echo -e "📌 Nächste Schritte: Richte deinen Indexer in Prowlarr ein und hinterlege"
 echo -e "   deinen Provider in ${DOWNLOADER_SERVICE_NAME}."

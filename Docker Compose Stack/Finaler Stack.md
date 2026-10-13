@@ -1,12 +1,13 @@
 # 8.0 Der komplette Docker-Stack
 
-Hier findest du die vollständigen, harmonisierten `docker-compose.yml`-Vorlagen für deinen gesamten Usenet- und Medienserver-Stack. Du kannst frei wählen, ob du den Stack abgesichert über ein VPN oder als schlanke Direktanbindung ohne VPN betreiben möchtest.
+Hier findest du die vollständigen, harmonisierten `docker-compose.yml`-Vorlagen für deinen gesamten Usenet- und Medienserver-Stack. Du kannst frei wählen, ob du den Stack abgesichert über ein VPN oder als schlanke Direktanbindung ohne VPN betreiben möchtest. **Standard** im Guide und im Installer ist die Direktanbindung (Variante B); das VPN ist optional.
 
 > [!TIP]
 > **Ausfallsicherheit & Saubere Konfiguration:**
 > * **Integrierte Log-Rotation:** Alle Vorlagen nutzen einen wiederverwendbaren Logging-Block (`max-size: 10m`, `max-file: 3`), damit Docker-Logs deine Festplatte oder microSD-Karte niemals unbemerkt füllen können.
 > * **Umgebungsvariablen (`.env`):** Du kannst die Vorlage `.env.example` nach `.env` kopieren (`cp .env.example .env`), um Benutzer-IDs (`PUID`/`PGID`), WebUI-Ports (`PORT_*`), Pfade (`CONFIG_DIR`/`DATA_DIR`) oder VPN-Keys zentral und sicher auszulagern – ohne Portkonflikte auf bestehenden Servern.
-> * **Sicherheits-Fallback (`:-`):** Alle Variablen in den Vorlagen nutzen das Format `${VARIABLE:-standardwert}` (z. B. `"${PORT_SABNZBD:-8080}:8080"`). Das bedeutet: Wenn ein Eintrag in deiner `.env` fehlt, startet Docker Compose trotzdem sicher mit dem Standardport, statt mit Fehlern abzubrechen.
+> * **Sicherheits-Fallback (`:-`):** Benutzer-IDs, Zeitzone, Pfade und Ports nutzen in den Vorlagen das Format `${VARIABLE:-standardwert}` (z. B. `"${PORT_SABNZBD:-8080}:8080"`). Wenn ein Eintrag in deiner `.env` fehlt, startet Docker Compose mit dem Standardwert, statt mit Fehlern abzubrechen. Nur die WireGuard-Zugangsdaten müssen zwingend in der `.env` stehen.
+> * **VPN zuerst:** Alle Dienste hinter Gluetun warten per `condition: service_healthy`, bis der VPN-Tunnel steht.
 
 ### Schnellstart mit `.env`
 ```bash
@@ -15,8 +16,8 @@ cp .env.example .env
 nano .env
 
 # 2. Gewünschte Vorlage kopieren & Stack starten
-cp docker-compose.example.yml docker-compose.yml       # Mit VPN (Gluetun)
-# ODER: cp docker-compose.novpn.example.yml docker-compose.yml  # Ohne VPN (Direktmodus)
+cp docker-compose.novpn.example.yml docker-compose.yml  # Ohne VPN (Direktmodus – Standard)
+# ODER: cp docker-compose.example.yml docker-compose.yml  # Mit VPN (Gluetun)
 docker compose up -d
 ```
 
@@ -46,23 +47,23 @@ services:
       - /dev/net/tun:/dev/net/tun
     environment:
       # --- VPN Konfiguration ---
-      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER} # z. B. mullvad, protonvpn, ivpn, custom
-      - VPN_TYPE=${VPN_TYPE} # wireguard oder openvpn
+      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER:-mullvad} # z. B. mullvad, protonvpn, ivpn, custom
+      - VPN_TYPE=${VPN_TYPE:-wireguard} # wireguard oder openvpn
       - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
       - WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES} # Deine WireGuard-IP
-      - SERVER_COUNTRIES=${SERVER_COUNTRIES}
-      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS} # Erlaube Zugriff aus dem lokalen Heimnetz (bei Tailscale: 192.168.178.0/24,100.64.0.0/10)
-      - TZ=${TZ}
-      - PUID=${PUID} # Deine PUID
-      - PGID=${PGID} # Deine PGID
+      - SERVER_COUNTRIES=${SERVER_COUNTRIES:-Netherlands}
+      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS:-192.168.178.0/24} # Erlaube Zugriff aus dem lokalen Heimnetz (bei Tailscale: 192.168.178.0/24,100.64.0.0/10)
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=${PUID:-1000} # Deine PUID
+      - PGID=${PGID:-1000} # Deine PGID
     ports:
-      - "${PORT_SABNZBD}:8080" # SABnzbd WebUI
-      - "${PORT_NZBGET}:6789" # NZBGet WebUI (falls genutzt)
-      - "${PORT_RADARR}:7878" # Radarr WebUI & API
-      - "${PORT_SONARR}:8989" # Sonarr WebUI & API
-      - "${PORT_PROWLARR}:9696" # Prowlarr WebUI & API
+      - "${PORT_SABNZBD:-8080}:8080" # SABnzbd WebUI
+      - "${PORT_NZBGET:-6789}:6789" # NZBGet WebUI (falls genutzt)
+      - "${PORT_RADARR:-7878}:7878" # Radarr WebUI & API
+      - "${PORT_SONARR:-8989}:8989" # Sonarr WebUI & API
+      - "${PORT_PROWLARR:-9696}:9696" # Prowlarr WebUI & API
     volumes:
-      - ${CONFIG_DIR}/gluetun:/gluetun
+      - ${CONFIG_DIR:-./config}/gluetun:/gluetun
     restart: unless-stopped
 
   # --- Usenet Downloader (Wähle SABnzbd ODER NZBGet) ---
@@ -72,15 +73,16 @@ services:
     container_name: sabnzbd
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/sabnzbd:/config
-      - ${DATA_DIR}:/data
+      - ${CONFIG_DIR:-./config}/sabnzbd:/config
+      - ${DATA_DIR:-./data}:/data
     restart: unless-stopped
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
     network_mode: "service:gluetun"
 
   # nzbget:
@@ -88,15 +90,16 @@ services:
   #   container_name: nzbget
   #   <<: *default-logging
   #   environment:
-  #     - PUID=${PUID}
-  #     - PGID=${PGID}
-  #     - TZ=${TZ}
+  #     - PUID=${PUID:-1000}
+  #     - PGID=${PGID:-1000}
+  #     - TZ=${TZ:-Europe/Berlin}
   #   volumes:
-  #     - ${CONFIG_DIR}/nzbget:/config
-  #     - ${DATA_DIR}:/data
+  #     - ${CONFIG_DIR:-./config}/nzbget:/config
+  #     - ${DATA_DIR:-./data}:/data
   #   restart: unless-stopped
   #   depends_on:
-  #     - gluetun
+  #     gluetun:
+  #       condition: service_healthy
   #   network_mode: "service:gluetun"
 
   # --- Arr-Stack (Automatisierung & Indexer-Management) ---
@@ -106,14 +109,15 @@ services:
     container_name: prowlarr
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/prowlarr:/config
+      - ${CONFIG_DIR:-./config}/prowlarr:/config
     network_mode: "service:gluetun"
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
     restart: unless-stopped
 
   sonarr:
@@ -121,16 +125,18 @@ services:
     container_name: sonarr
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/sonarr:/config
-      - ${DATA_DIR}:/data
+      - ${CONFIG_DIR:-./config}/sonarr:/config
+      - ${DATA_DIR:-./data}:/data
     network_mode: "service:gluetun"
     depends_on:
-      - gluetun
-      - sabnzbd # oder nzbget
+      gluetun:
+        condition: service_healthy
+      sabnzbd: # oder nzbget
+        condition: service_started
     restart: unless-stopped
 
   radarr:
@@ -138,16 +144,18 @@ services:
     container_name: radarr
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/radarr:/config
-      - ${DATA_DIR}:/data
+      - ${CONFIG_DIR:-./config}/radarr:/config
+      - ${DATA_DIR:-./data}:/data
     network_mode: "service:gluetun"
     depends_on:
-      - gluetun
-      - sabnzbd # oder nzbget
+      gluetun:
+        condition: service_healthy
+      sabnzbd: # oder nzbget
+        condition: service_started
     restart: unless-stopped
 
   # --- Frontend (Streaming & Media Requests) ---
@@ -157,19 +165,19 @@ services:
     container_name: jellyfin
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/jellyfin:/config
-      - ${DATA_DIR}/media:/data/media
+      - ${CONFIG_DIR:-./config}/jellyfin:/config
+      - ${DATA_DIR:-./data}/media:/data/media
     # Optional für Intel QuickSync Hardware-Transcoding:
     # devices:
     #   - /dev/dri:/dev/dri
     # group_add:
     #   - "107" # GID der Gruppe 'render' auf dem Host (getent group render | cut -d: -f3)
     ports:
-      - "${PORT_JELLYFIN}:8096"
+      - "${PORT_JELLYFIN:-8096}:8096"
     restart: unless-stopped
 
   seerr:
@@ -178,11 +186,11 @@ services:
     <<: *default-logging
     init: true
     environment:
-      - TZ=${TZ}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/seerr:/app/config
+      - ${CONFIG_DIR:-./config}/seerr:/app/config
     ports:
-      - "${PORT_SEERR}:5055"
+      - "${PORT_SEERR:-5055}:5055"
     depends_on:
       - radarr
       - sonarr
@@ -194,7 +202,7 @@ services:
 
 ## Variante B: Ohne VPN (Direkte Verbindung via SSL/TLS)
 
-Diese Variante verzichtet komplett auf Gluetun. Alle Downloads erfolgen direkt und nativ über Port 563 (SSL/TLS Ende-zu-Ende verschlüsselt). Jeder Dienst bindet seine Ports direkt an das Hostsystem.
+Diese Variante verzichtet komplett auf Gluetun. Alle Downloads erfolgen direkt und nativ über Port 563 (TLS-verschlüsselt zum Server deines Providers – SSL/TLS im Downloader aktivieren). Jeder Dienst bindet seine Ports direkt an das Hostsystem.
 
 ```yaml
 # Wiederverwendbarer Logging-Block gegen unbegrenzt volllaufende Festplatten
@@ -213,14 +221,14 @@ services:
     container_name: sabnzbd
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/sabnzbd:/config
-      - ${DATA_DIR}:/data
+      - ${CONFIG_DIR:-./config}/sabnzbd:/config
+      - ${DATA_DIR:-./data}:/data
     ports:
-      - "${PORT_SABNZBD}:8080"
+      - "${PORT_SABNZBD:-8080}:8080"
     restart: unless-stopped
 
   # nzbget:
@@ -228,14 +236,14 @@ services:
   #   container_name: nzbget
   #   <<: *default-logging
   #   environment:
-  #     - PUID=${PUID}
-  #     - PGID=${PGID}
-  #     - TZ=${TZ}
+  #     - PUID=${PUID:-1000}
+  #     - PGID=${PGID:-1000}
+  #     - TZ=${TZ:-Europe/Berlin}
   #   volumes:
-  #     - ${CONFIG_DIR}/nzbget:/config
-  #     - ${DATA_DIR}:/data
+  #     - ${CONFIG_DIR:-./config}/nzbget:/config
+  #     - ${DATA_DIR:-./data}:/data
   #   ports:
-  #     - "${PORT_NZBGET}:6789"
+  #     - "${PORT_NZBGET:-6789}:6789"
   #   restart: unless-stopped
 
   # --- Arr-Stack (Automatisierung & Indexer-Management) ---
@@ -245,13 +253,13 @@ services:
     container_name: prowlarr
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/prowlarr:/config
+      - ${CONFIG_DIR:-./config}/prowlarr:/config
     ports:
-      - "${PORT_PROWLARR}:9696"
+      - "${PORT_PROWLARR:-9696}:9696"
     restart: unless-stopped
 
   sonarr:
@@ -259,14 +267,14 @@ services:
     container_name: sonarr
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/sonarr:/config
-      - ${DATA_DIR}:/data
+      - ${CONFIG_DIR:-./config}/sonarr:/config
+      - ${DATA_DIR:-./data}:/data
     ports:
-      - "${PORT_SONARR}:8989"
+      - "${PORT_SONARR:-8989}:8989"
     depends_on:
       - sabnzbd # oder nzbget
     restart: unless-stopped
@@ -276,14 +284,14 @@ services:
     container_name: radarr
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/radarr:/config
-      - ${DATA_DIR}:/data
+      - ${CONFIG_DIR:-./config}/radarr:/config
+      - ${DATA_DIR:-./data}:/data
     ports:
-      - "${PORT_RADARR}:7878"
+      - "${PORT_RADARR:-7878}:7878"
     depends_on:
       - sabnzbd # oder nzbget
     restart: unless-stopped
@@ -295,19 +303,19 @@ services:
     container_name: jellyfin
     <<: *default-logging
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/jellyfin:/config
-      - ${DATA_DIR}/media:/data/media
+      - ${CONFIG_DIR:-./config}/jellyfin:/config
+      - ${DATA_DIR:-./data}/media:/data/media
     # Optional für Intel QuickSync Hardware-Transcoding:
     # devices:
     #   - /dev/dri:/dev/dri
     # group_add:
     #   - "107" # GID der Gruppe 'render' auf dem Host
     ports:
-      - "${PORT_JELLYFIN}:8096"
+      - "${PORT_JELLYFIN:-8096}:8096"
     restart: unless-stopped
 
   seerr:
@@ -316,11 +324,11 @@ services:
     <<: *default-logging
     init: true
     environment:
-      - TZ=${TZ}
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - ${CONFIG_DIR}/seerr:/app/config
+      - ${CONFIG_DIR:-./config}/seerr:/app/config
     ports:
-      - "${PORT_SEERR}:5055"
+      - "${PORT_SEERR:-5055}:5055"
     depends_on:
       - radarr
       - sonarr
@@ -329,13 +337,13 @@ services:
 
 ---
 
-> 📁 **Hinweis zur TRaSH-Guides Speicherstruktur (`/data`):**
+> **Hinweis zur TRaSH-Guides Speicherstruktur (`/data`):**
 > Durch das einheitliche Mapping von `./data:/data` (bzw. deiner externen Festplatte nach `/data`) nutzen Downloader und Medien-Apps dasselbe Dateisystem.
 > * **Downloads:** SABnzbd/NZBGet legt fertige Dateien unter `/data/usenet/complete` ab (temporär: `/data/usenet/incomplete`).
 > * **Medien:** Sonarr importiert Serien nach `/data/media/tv`, Radarr Filme nach `/data/media/movies`, und Jellyfin streamt aus `/data/media`.
 > * **Der entscheidende Vorteil:** Sonarr und Radarr verschieben fertige Dateien per **Instant Atomic Move (`rename()`) in Millisekunden** – komplett ohne doppelte Schreiblast oder lange Wartezeiten auf der Festplatte.
 
-> 📌 **Hinweis zur internen Kommunikation & Port-Weiterleitung:**
+> **Hinweis zur internen Kommunikation & Port-Weiterleitung:**
 > * **Port-Weiterleitung wie eine Weiche:** Wenn du z. B. `PORT_SABNZBD=8085` wählst, sagst du Docker: *„Empfange Anfragen von außen auf Port 8085 und leite sie intern an Port 8080 im Container weiter.“* So umgehst du Portkonflikte auf dem Host (z. B. wenn Port 8080 schon belegt ist) spielend leicht, während die Anwendung intern ganz normal auf Port 8080 arbeitet.
 > * **Container-zu-Container:** Die interne Kommunikation bleibt davon völlig unberührt, da Dienste untereinander immer auf die standardisierten internen Ports zugreifen:
 >   - **In Variante A (Mit Gluetun):** Da `sabnzbd`, `prowlarr`, `sonarr` und `radarr` über das Gluetun-Netzwerk laufen (`network_mode: "service:gluetun"`), kommunizieren sie untereinander per `127.0.0.1` (localhost). Dienste außerhalb wie `seerr` erreichen Sonarr und Radarr über den Hostnamen **`gluetun`** (z. B. `http://gluetun:7878`).
@@ -377,17 +385,27 @@ docker image prune -f
 
 ### Datensicherung (Backup)
 
-Um ein vollständiges Backup deines Stacks zu erstellen, reicht es aus, den Ordner `config/` sowie deine `.env` und `docker-compose.yml` zu sichern:
+Für ein Backup deiner **Konfiguration** (Einstellungen, API-Keys, Datenbanken, Jellyfin-Benutzer und Wiedergabestände) sicherst du den Ordner `config/` sowie deine `.env` und `docker-compose.yml`. **Wichtig:** Stoppe den Stack vorher – Sonarr, Radarr, Prowlarr, Jellyfin und Seerr nutzen SQLite-Datenbanken, die während des Betriebs beschrieben werden. Ein Archiv im laufenden Betrieb kann beschädigte Datenbanken enthalten.
 
 ```bash
-# Schnelles Archiv aller Einstellungen und Datenbanken erstellen
-tar -czvf usenet-kompass-backup-$(date +%F).tar.gz config/ .env docker-compose.yml
+# 1. Stack anhalten, damit alle Datenbanken konsistent auf der Platte liegen
+docker compose stop
+
+# 2. Archiv aller Einstellungen und Datenbanken erstellen
+#    (sudo, da einige Dateien in config/ den Containern gehören)
+sudo tar -czf usenet-kompass-backup-$(date +%F).tar.gz config/ .env docker-compose.yml
+
+# 3. Stack wieder starten
+docker compose start
 ```
 
-Im Falle einer Server-Neuinstallation oder eines Hardware-Wechsels entpackst du dieses Archiv einfach auf dem neuen System und startest den Stack mit `docker compose up -d` – deine gesamte Bibliothek und Konfiguration ist sofort wieder exakt wie zuvor einsatzbereit.
+> [!NOTE]
+> **Deine Mediendateien sind darin nicht enthalten.** Filme und Serien unter `data/` sichern sich wegen ihrer Größe nicht sinnvoll per `tar` – nutze dafür eine separate Festplatte, ein NAS oder `rsync`. Sonarr und Radarr legen zusätzlich automatisch wöchentliche Backups ihrer Datenbank unter `config/<app>/Backups` an.
+
+Im Falle einer Server-Neuinstallation oder eines Hardware-Wechsels entpackst du dieses Archiv auf dem neuen System (`sudo tar -xzf …`), stellst deine Mediendateien unter demselben Pfad bereit und startest den Stack mit `docker compose up -d` – Konfiguration, Bibliothek und Wiedergabestände sind danach wie zuvor einsatzbereit.
 
 ---
 
-| ⬅️ Vorheriges Kapitel | 🧭 Inhaltsverzeichnis | ➡️ Nächstes Kapitel |
+| Vorheriges Kapitel | Inhaltsverzeichnis | Nächstes Kapitel |
 | :--- | :---: | ---: |
-| ⬅️ [**7.0 Frontend**](../Frontend/Jellyfin%20und%20Seerr.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**9.0 FAQ & Troubleshooting**](../FAQ/FAQ.md) ➔ |
+| [**7.0 Frontend**](../Frontend/Jellyfin%20und%20Seerr.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**9.0 FAQ & Troubleshooting**](../FAQ/FAQ.md) |

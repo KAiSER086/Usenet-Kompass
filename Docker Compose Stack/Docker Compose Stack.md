@@ -25,24 +25,38 @@ Für unseren Usenet-Guide definieren wir in dieser zentralen Datei alle Dienste 
 
 Bevor wir mit der Konfiguration der `docker-compose.yml` beginnen, müssen die notwendigen Abhängigkeiten auf deinem System installiert werden: Docker und Docker Compose. Wir haben hier die Befehle für die gängigsten Linux-Distributionen zusammengefasst.
 
-### Installation für Debian, Ubuntu und Derivate
+### Schnellweg: Offizielles Docker-Installationsskript (Debian, Ubuntu, Raspberry Pi OS, Fedora)
 
-Öffne ein Terminal und führe die folgenden Befehle aus, um Docker zu installieren. Wir beginnen mit der Quelle für Debian/Bookworm.
+Das Skript von Docker erkennt Distribution und Version automatisch und richtet das passende Repository ein:
 
 ```bash
-# Paketlisten aktualisieren
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+```
+
+Wer die Paketquellen lieber selbst einrichtet, folgt einer der Anleitungen unten.
+
+### Installation für Debian, Raspberry Pi OS und Ubuntu
+
+Die Befehle erkennen automatisch, ob du Debian (inkl. Raspberry Pi OS) oder Ubuntu nutzt, und verwenden das passende Docker-Repository samt Versionsnamen (z. B. `trixie`, `bookworm` oder `noble`):
+
+```bash
+# Paketlisten aktualisieren und benötigte Pakete installieren
 sudo apt update
+sudo apt install ca-certificates curl
 
-# Notwendige Pakete für die Installation hinzufügen
-sudo apt install ca-certificates curl gnupg
+# Distribution (debian/ubuntu) und Versionsnamen ermitteln
+. /etc/os-release
+DOCKER_DISTRO="$ID"
+[ "$ID" = "raspbian" ] && DOCKER_DISTRO="debian"
 
-# Das offizielle Docker GPG-Schlüsselverzeichnis hinzufügen
+# Offiziellen Docker-GPG-Schlüssel hinterlegen
 sudo install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-sudo chmod a+r /etc/apt/keyrings/docker.gpg
+sudo curl -fsSL "https://download.docker.com/linux/${DOCKER_DISTRO}/gpg" -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-# Das Docker-Repository für Debian hinzufügen
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian bookworm stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+# Docker-Repository für deine Distribution hinzufügen
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${DOCKER_DISTRO} ${VERSION_CODENAME} stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
 # Paketlisten erneut aktualisieren und Docker installieren
 sudo apt update
@@ -52,24 +66,37 @@ sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin dock
 sudo usermod -aG docker $USER
 ```
 
-### Installation für CentOS, Fedora und RHEL
+> [!NOTE]
+> Bei Derivaten wie Linux Mint oder Pop!_OS liefert `VERSION_CODENAME` den Namen des Derivats. Nutze dort stattdessen `UBUNTU_CODENAME` (bzw. bei LMDE `DEBIAN_CODENAME`) aus `/etc/os-release` oder einfach den Schnellweg oben.
 
-Öffne ein Terminal und führe die folgenden Befehle aus. Wir nutzen dnf, was der neuere Paketmanager ist.
+### Installation für Fedora
+
+Ab Fedora 41 wird `dnf5` verwendet, dessen `config-manager` eine neue Syntax hat:
 
 ```bash
-# System aktualisieren
-sudo dnf update
-
-# Docker-Repository hinzufügen
+# Docker-Repository für Fedora hinzufügen
 sudo dnf -y install dnf-plugins-core
-sudo dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+sudo dnf config-manager addrepo --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo
+# (Fedora 40 und älter: sudo dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo)
 
 # Docker und Docker Compose installieren
 sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
 # Den Docker-Dienst starten und für den Systemstart aktivieren
-sudo systemctl start docker
-sudo systemctl enable docker
+sudo systemctl enable --now docker
+
+# Den aktuellen Benutzer zur Docker-Gruppe hinzufügen
+sudo usermod -aG docker $USER
+```
+
+### Installation für openSUSE (Leap & Tumbleweed)
+
+```bash
+# Docker und Docker Compose installieren
+sudo zypper install docker docker-compose
+
+# Den Docker-Dienst starten und für den Systemstart aktivieren
+sudo systemctl enable --now docker
 
 # Den aktuellen Benutzer zur Docker-Gruppe hinzufügen
 sudo usermod -aG docker $USER
@@ -77,22 +104,30 @@ sudo usermod -aG docker $USER
 
 ### Installation für Arch Linux und Derivate
 
-Öffne ein Terminal und führe die folgenden Befehle aus.
-
 ```bash
-# Paketlisten aktualisieren
-sudo pacman -Syu
-
-# Docker und Docker Compose installieren
-sudo pacman -S docker docker-compose
+# System vollständig aktualisieren und Docker installieren (Arch unterstützt keine Teil-Updates)
+sudo pacman -Syu --needed docker docker-compose
 
 # Den Docker-Dienst starten und für den Systemstart aktivieren
-sudo systemctl start docker.service
-sudo systemctl enable docker.service
+sudo systemctl enable --now docker.service
 
 # Den aktuellen Benutzer zur Docker-Gruppe hinzufügen
 sudo usermod -aG docker $USER
 ```
+
+### Installation für DietPi
+
+DietPi bringt Docker als optimiertes Softwarepaket mit:
+
+```bash
+# Docker (ID 162) und Docker Compose (ID 134) installieren
+sudo dietpi-software install 162 134
+```
+
+Alternativ findest du beide Pakete interaktiv über `sudo dietpi-software` unter *Search Software*.
+
+> [!IMPORTANT]
+> **Nach `usermod -aG docker` neu anmelden:** Die neue Gruppenzugehörigkeit gilt erst nach einem erneuten Login (oder per `newgrp docker` in der aktuellen Sitzung). Mitglieder der Gruppe `docker` haben faktisch Root-Rechte auf dem System – füge nur vertrauenswürdige Benutzer hinzu.
 
 ### Installation überprüfen
 
@@ -113,7 +148,7 @@ Damit du vertrauliche Daten (wie VPN-Schlüssel) und systemspezifische Einstellu
 ### Warum eine `.env`-Datei?
 * **Sicherheit:** Deine Passwörter und WireGuard-Keys verbleiben in der lokalen `.env`-Datei. Diese wird über `.gitignore` geschützt und landet niemals versehentlich in öffentlichen Repositories.
 * **Zentralität:** Musst du z. B. deine Festplattenpfade (`DATA_DIR`) oder die Zeitzone ändern, passt du das an einer einzigen Stelle an.
-* **Standard-Fallbacks:** Alle Compose-Dateien im Usenet-Kompass nutzen das Format `${VARIABLENNAME:-standardwert}`. Das bedeutet: Falls keine `.env` vorhanden ist, startet der Stack trotzdem stabil mit erprobten Standardwerten.
+* **Standard-Fallbacks:** Die Compose-Vorlagen im Usenet-Kompass nutzen für Benutzer-IDs, Zeitzone, Pfade und Ports das Format `${VARIABLENNAME:-standardwert}`. Fehlt ein Eintrag in der `.env`, startet der Stack mit diesen Standardwerten. Ausnahme: Die WireGuard-Zugangsdaten (`WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`) haben bewusst keinen Standardwert und müssen in der `.env` stehen.
 
 ### Die Vorlage `.env.example` nutzen
 Kopiere einfach die bereitgestellte Vorlage in dein Projektverzeichnis:
@@ -139,7 +174,7 @@ In den Compose-Vorlagen sieht ein Port-Mapping daher so aus:
 
 * **Linke Seite (Host-Port, variabel in `.env`):** Bestimmt, unter welchem Port dein Server Anfragen von außen empfängt (z. B. dein Browser unter `http://server-ip:8085`).
 * **Rechte Seite (Container-Port, fest):** Der unveränderliche Standardport, auf dem die Software intern im Container lauscht (z. B. intern immer `8080`).
-* **Einfach veranschaulicht (Wie eine Weiche):** Du sagst Docker damit im Grunde: *„Empfange Signale von außen über Port 8085 und leite sie intern im Container an Port 8080 weiter.“* Der Dienst im Container bekommt davon gar nichts mit und arbeitet ganz normal auf seinem Standardport. So kannst du Portkonflikte kinderleicht über deine `.env` lösen, ohne die Compose-Vorlagen bearbeiten zu müssen! Container-interne Verbindungen (wie Sonarr ➔ SABnzbd) sprechen den Dienst weiterhin direkt über dessen Standardport an.
+* **Einfach veranschaulicht (Wie eine Weiche):** Du sagst Docker damit im Grunde: *„Empfange Signale von außen über Port 8085 und leite sie intern im Container an Port 8080 weiter.“* Der Dienst im Container bekommt davon gar nichts mit und arbeitet ganz normal auf seinem Standardport. So kannst du Portkonflikte kinderleicht über deine `.env` lösen, ohne die Compose-Vorlagen bearbeiten zu müssen! Container-interne Verbindungen (wie Sonarr -> SABnzbd) sprechen den Dienst weiterhin direkt über dessen Standardport an.
 
 ### Schutz vor vollen Festplatten (Docker Log-Rotation)
 Docker speichert Container-Logs standardmäßig unbegrenzt. Läuft ein Downloader oder Arr-Dienst über längere Zeit, können Logs gigabyteweise Speicherplatz füllen und insbesondere auf SD-Karten (z. B. beim Raspberry Pi) oder kleinen SSDs zum Systemstillstand führen.
@@ -157,6 +192,6 @@ Damit ist garantiert, dass ein Dienst niemals mehr als 30 MB (3 Dateien à 10 MB
 
 ---
 
-| ⬅️ Vorheriges Kapitel | 🧭 Inhaltsverzeichnis | ➡️ Nächstes Kapitel |
+| Vorheriges Kapitel | Inhaltsverzeichnis | Nächstes Kapitel |
 | :--- | :---: | ---: |
-| ⬅️ [**2.0 Provider & Indexer**](../Provider%20%26%20Indexer/Provider%20%26%20Indexer.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**4.0 VPNs & Mesh-Netzwerke**](VPNs.md) ➔ |
+| [**2.0 Provider & Indexer**](../Provider%20%26%20Indexer/Provider%20%26%20Indexer.md) | [**Inhaltsverzeichnis**](../README.md#inhaltsverzeichnis) | [**4.0 VPNs & Mesh-Netzwerke**](VPNs.md) |
