@@ -15,10 +15,11 @@ Moderne Versionen von SABnzbd nutzen Python mit **`sabctools`** – nativen, hoc
 | Kriterium | SABnzbd *(Standard-Empfehlung)* | NZBGet *(Leichtgewicht)* |
 | :--- | :--- | :--- |
 | **Architektur** | Python mit nativen C-Erweiterungen (**`sabctools`** mit ARM NEON & AVX2 SIMD). | Natives, Multi-Threaded C++. |
-| **Max. Durchsatz (Raspberry Pi 5)** | **Volles Leitungs-Maximum** (59,3 MB/s netto an 500 Mbit/s, ~35–45 % CPU). An Gigabit nicht gemessen. | **Volles Leitungs-Maximum** (59,3 MB/s netto an 500 Mbit/s, ~15–20 % CPU). An Gigabit nicht gemessen. |
-| **Cloud VPS (2 vCPU / AMD EPYC)** | **Hervorragend (64 MB/s)** bei 10–20 Verbindungen. | **39–47 MB/s** bei 10–20 Verbindungen. |
+| **Raspberry Pi 5 (Heimanschluss 500 Mbit/s)** | **Volles Leitungs-Maximum:** 64,6 MB/s direkt, 61,1 MB/s über VPN (20 Verbindungen). Gigabit wurde auf dem Pi nicht gemessen. | **Volles Leitungs-Maximum:** 63,9 MB/s direkt, 59,4 MB/s über VPN (20 Verbindungen). Gigabit wurde auf dem Pi nicht gemessen. |
+| **Cloud VPS (6 vCPU / AMD EPYC, Multi-Gigabit)** | **485,9 MB/s** bei 50 Verbindungen (rund 29 % schneller als NZBGet). | **376,3 MB/s** bei 50 Verbindungen. Bei 10 Verbindungen knapp vor SABnzbd. |
+| **Cloud VPS (2 vCPU / AMD EPYC, 1 Gbit/s)** *(ältere Messung)* | **64 MB/s** bei 10–20 Verbindungen. | **39–47 MB/s** bei 10–20 Verbindungen (ältere NZBGet-Version). |
 | **Arbeitsspeicher (RAM)** | ~350 MB bis 1,2 GB (je nach konfiguriertem RAM-Schreibcache). | **Extrem genügsam** (~40–60 MB im Leerlauf, ~150–250 MB unter Vollast). |
-| **Prozessorlast** | Sehr moderat dank SIMD-Hardwarebeschleunigung. | Minimal (< 15 % CPU-Auslastung bei Gigabit). |
+| **Prozessorlast** | Moderat dank SIMD-Hardwarebeschleunigung: ~20 % auf dem Pi 5 an 500 Mbit/s, ~28 % auf dem 6-vCPU-VPS bei 486 MB/s. | Vergleichbar: ~19–24 % auf dem Pi 5 an 500 Mbit/s, ~36 % auf dem 6-vCPU-VPS bei 376 MB/s. |
 | **Direct Unpack** | **Nativ integriert**: Entpackt RAR-Archive parallel während des Downloads (*Einstellungen > Schalter*). | **Nativ integriert**: Entpackt RAR-Archive parallel während des Downloads (*Settings > UNPACK > DirectUnpack*). |
 | **Weboberfläche & UX** | Modern, intuitiv, responsive und mit erstklassiger Warteschlangenverwaltung. | Funktional und schlank, optisch jedoch etwas in die Jahre gekommen. |
 
@@ -45,14 +46,15 @@ Ein häufiger Konfigurationsfehler lautet: *„Mein Provider erlaubt 50 Verbindu
 > [!NOTE]
 > **Das „Stau-auf-der-Autobahn“-Prinzip (CPU-Last pro Verbindung):**  
 > Jede Verbindung ist ein eigener verschlüsselter TLS-Tunnel, dessen Daten die CPU entschlüsseln, prüfen und dekodieren muss. Auf einem Server mit wenigen Kernen (1–2 vCPUs) wird die CPU dadurch ab einer gewissen Verbindungszahl zum Engpass – zusätzliche Verbindungen bringen dann keinen Durchsatz mehr, sondern nur noch Last.  
-> **Das Messergebnis:** Auf einem 2-vCPU-Server sank der Durchsatz von 20 auf 30 Verbindungen um **27 %** (von 63,8 auf 46,8 MB/s), während die CPU auf 85 % hochschoss. Eine Leitung, die bereits voll ausgelastet ist, wird durch mehr Verbindungen ohnehin nicht schneller – an einer 1-Gbit/s-Leitung reichen erfahrungsgemäß 15–20 Verbindungen.
+> **Das Messergebnis:** Auf einem 2-vCPU-Server sank der Durchsatz von 20 auf 30 Verbindungen um **27 %** (von 63,8 auf 46,8 MB/s), während die CPU auf 85 % hochschoss. Eine Leitung, die bereits voll ausgelastet ist, wird durch mehr Verbindungen ohnehin nicht schneller.  
+> **Zu wenige Verbindungen bremsen aber auch:** Jede einzelne Verbindung liefert beim Provider nur eine begrenzte Rate – im Test mit Easynews rund **10–14 MB/s**. Mit 10 Verbindungen blieb selbst der 6-vCPU-Server deshalb bei ~100–115 MB/s stehen. Für eine volle 1-Gbit/s-Leitung (~117 MB/s) braucht es also mindestens 10–12 Verbindungen; 15–20 lassen Reserve.
 
 | Dein Setup | Empfohlene Verbindungen | Warum? |
 | :--- | :---: | :--- |
 | **Heimnetz / Gigabit (bis 1.000 Mbit/s)** | **15 – 20** | Reizt die Leitung zu 100 % aus bei minimaler CPU-Last. |
 | **Kleiner Server / VPS (1–2 vCPUs)** | **15** | Verhindert CPU-Überlastung und Einbrüche durch Thread-Wechsel. |
-| **VPN-Betrieb (Gluetun WireGuard)** | **15 – 20** | Mehr Verbindungen überwinden das Limit deines VPN-Servers nicht (im Test ~93 MB/s). |
-| **Multi-Gigabit Cloud-Server (> 2,5 Gbit/s)** | **40 – 50** | Nur auf starken Servern (ab 6 vCPUs) und Multi-Gigabit-Anbindung nötig, um 300+ MB/s zu ziehen. |
+| **VPN-Betrieb (Gluetun WireGuard)** | **15 – 20** | Mehr Verbindungen bringen kaum etwas, sobald der VPN-Server limitiert (im Test ~107–115 MB/s bei 20 und ~140 MB/s bei 50 Verbindungen). |
+| **Multi-Gigabit Cloud-Server (> 2,5 Gbit/s)** | **40 – 50** | Nur auf starken Servern (ab 6 vCPUs) und Multi-Gigabit-Anbindung sinnvoll – im Test bis 486 MB/s bei 50 Verbindungen. |
 
 > [!TIP]
 > **Praxis-Tipp:** Starte immer mit **15 Verbindungen**. Wenn du deine vertragliche Leitungsgeschwindigkeit erreichst, belasse es dabei! Erhöhe nur in 2er-Schritten, falls deine Leitung noch nicht voll ausgelastet wird.
@@ -72,46 +74,72 @@ Ein häufiger Konfigurationsfehler lautet: *„Mein Provider erlaubt 50 Verbindu
 ---
 
 <details>
-<summary><b>Reale Hardware-Benchmark-Ergebnisse ansehen (RPi 5 vs. 2-vCPU vs. 6-vCPU Server)</b></summary>
+<summary><b>Reale Hardware-Benchmark-Ergebnisse ansehen (Raspberry Pi 5 vs. 6-vCPU-Server, mit und ohne VPN)</b></summary>
 
-### 1. Testumgebung & Messmethodik
-* **Raspberry Pi 5:** Broadcom BCM2712 (4x Cortex-A76 @ 2.4 GHz), 8 GB RAM, NVMe SSD, 500 Mbit/s via WireGuard-VPN.
-* **Cloud VPS (2 vCPU):** 2 vCPUs (AMD EPYC), 4 GB RAM, Enterprise NVMe, 1 Gbit/s Uplink via WireGuard-VPN.
-* **Cloud VPS (6 vCPU):** 6 vCPUs (AMD EPYC), 8 GB RAM, Enterprise NVMe, Multi-Gigabit Uplink – getestet mit und ohne WireGuard-VPN (Gluetun).
-* **Test-Payload:** Offizielles 1.000 MB SABnzbd-Testarchiv über Eweka SSL/TLS (Port 563).
-* **VPN:** WireGuard über Gluetun zu einem kommerziellen VPN-Server – andere Anbieter und Server können deutlich schneller oder langsamer sein.
+### 1. Testumgebung & Messmethodik (Messung November 2026)
+* **Raspberry Pi 5:** Broadcom BCM2712 (4x Cortex-A76 @ 2,4 GHz), 8 GB RAM, NVMe-SSD, Heimanschluss mit 500 Mbit/s Download.
+* **Cloud VPS (6 vCPU):** 6 vCPUs (AMD EPYC), 8 GB RAM, NVMe, Multi-Gigabit-Anbindung, Ubuntu 24.04.
+* **Software:** SABnzbd 5.1.3 (`cache_limit = 1G`) und NZBGet 26.3 (Standardeinstellungen des LinuxServer-Images: `ArticleCache=0`, `WriteBuffer=0`, `DirectWrite=yes`), jeweils als frischer Container.
+* **Test-Payload:** Offizielles **10-GB**-Testarchiv von SABnzbd (`test_download_10GB.nzb`) über **Easynews** per SSL/TLS (Port 563). Entpacken und Reparatur waren abgeschaltet – gemessen wird nur der Download.
+* **VPN:** Gluetun mit **Mullvad** (WireGuard, Kernel-Implementierung), Server in DE/NL/CH. Auf beiden Geräten mit identischer Konfiguration.
+* **Durchsatz:** Heruntergeladene Datenmenge ÷ Downloadzeit laut Historie des Downloaders (MB = 10⁶ Byte). SABnzbd lädt die PAR2-Dateien immer mit (11,2 GB), NZBGet nur bei Bedarf (10,2 GB) – der Durchsatz ist jeweils auf die tatsächlich geladene Menge gerechnet.
+* **CPU:** Durchschnittliche Last des Downloader-Containers während des Downloads als Anteil am **gesamten** Gerät. Die WireGuard-Verschlüsselung läuft im Kernel und ist darin nicht enthalten.
 
 > [!NOTE]
-> **Grenzen der Messung:** Bei über 200 MB/s ist eine 1-GB-Datei in wenigen Sekunden geladen. Verbindungsaufbau und Messungenauigkeit fallen dann stark ins Gewicht – die Werte der schnellen Server sind daher eher Richtwerte als exakte Grenzen. Die Spalte *Downloadzeit* ist aus der Dateigröße und dem gemessenen Durchsatz berechnet (1.000 MB ÷ MB/s).
+> **Grenzen der Messung:** Je Einstellung gab es einen Lauf. Auf dem VPS liefen parallel andere Dienste, und Mullvad wählt den Server innerhalb der Länder zufällig (beim VPS-Test: Zürich). Die Werte sind daher Richtwerte, keine exakten Grenzen – andere Provider, VPN-Anbieter und Standorte können deutlich anders ausfallen.
 
-### 2. Durchsatz & Downloadzeit (1 GB Testdatei)
+### 2. Raspberry Pi 5 (500 Mbit/s)
 
-| Server & Setup | Downloader | Verbindungen | Durchsatz | Downloadzeit | CPU-Auslastung |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **RPi 5 (NVMe + 1G Cache)** | **SABnzbd** | **20** | **59,34 MB/s (100 % Leitung)** | **≈ 16,9 s** | ~35–45 % |
-| **RPi 5 (NVMe)** | **NZBGet** | **20** | **59,34 MB/s (100 % Leitung)** | **≈ 16,9 s** | ~15–20 % |
-| **Cloud VPS (2 vCPU AMD)** | **SABnzbd** | **10** | **64,00 MB/s** | **≈ 15,6 s** | ~40 % |
-| **Cloud VPS (2 vCPU AMD)** | **NZBGet** | **10** | **39,40 MB/s** | **≈ 25,4 s** | ~18 % |
-| **Cloud VPS (2 vCPU AMD)** | **SABnzbd** | **20** | **63,80 MB/s** | **≈ 15,7 s** | ~55 % |
-| **Cloud VPS (2 vCPU AMD)** | **NZBGet** | **20** | **47,10 MB/s** | **≈ 21,2 s** | ~25 % |
-| **Cloud VPS (2 vCPU AMD)** | **SABnzbd** | **30** | **46,80 MB/s (-27 % Einbruch)** | **≈ 21,4 s** | ~85 % (CPU-Limit) |
-| **Cloud VPS (6 vCPU) + VPN** | **SABnzbd** | **20** | **93,00 MB/s (VPN-Limit)** | **≈ 10,8 s** | ~52 % |
-| **Cloud VPS (6 vCPU) Direkt** | **NZBGet** | **20** | **155,14 MB/s** | **≈ 6,4 s** | ~32 % |
-| **Cloud VPS (6 vCPU) Direkt** | **SABnzbd** | **20** | **233,10 MB/s** | **≈ 4,3 s** | ~29 % |
-| **Cloud VPS (6 vCPU) Direkt** | **NZBGet** | **50** | **135,75 MB/s** | **≈ 7,4 s** | ~30 % |
-| **Cloud VPS (6 vCPU) Direkt** | **SABnzbd** | **50** | **363,30 MB/s (Maximum)** | **≈ 2,8 s** | ~28 % |
+| Netzwerk | Downloader | Verbindungen | Durchsatz | CPU |
+| :--- | :--- | :---: | :---: | :---: |
+| Direkt | **SABnzbd** | 10 | 63,5 MB/s | ~20 % |
+| Direkt | **SABnzbd** | 20 | **64,6 MB/s** | ~20 % |
+| Direkt | **NZBGet** | 10 | 61,6 MB/s | ~19 % |
+| Direkt | **NZBGet** | 20 | **63,9 MB/s** | ~24 % |
+| VPN (Gluetun) | **SABnzbd** | 10 | 58,8 MB/s | ~15 % |
+| VPN (Gluetun) | **SABnzbd** | 20 | **61,1 MB/s** | ~15 % |
+| VPN (Gluetun) | **NZBGet** | 10 | 54,6 MB/s | ~14 % |
+| VPN (Gluetun) | **NZBGet** | 20 | **59,4 MB/s** | ~16 % |
 
-### 3. Erkenntnisse
-1. **SABnzbd vs. NZBGet auf Multi-Core (6 vCPUs):**
-   * **Warum waren beide auf dem Raspberry Pi 5 gleich schnell?** Auf dem Pi limitierte die **500-Mbit/s-Internetleitung** (physikalische Netto-Grenze bei ~59,3 MB/s) beide Downloader gleichermaßen. Keines der Programme kam dort an sein Rechen- oder Durchsatzlimit.
-   * **Skaliert der Raspberry Pi 5 an Gigabit?** Das wurde nicht gemessen. Da beide Downloader bei 59 MB/s noch deutliche CPU-Reserven hatten (SABnzbd ~35–45 %, NZBGet ~15–20 %), sind die ~112–115 MB/s einer Gigabit-Leitung mit NVMe-SSD wahrscheinlich erreichbar – belegt ist es nicht.
-   * **Warum ist SABnzbd auf dem 6-vCPU-Server so viel schneller?** Bei offener Multi-Gigabit-Anbindung im Rechenzentrum entscheidet die Software: SABnzbd (yEnc-Dekodierung und CRC32-Prüfung per `sabctools` mit AVX2-SIMD, dazu der RAM-Schreibcache) steigerte sich von 20 auf 50 Verbindungen von **233,1 auf 363,3 MB/s**. NZBGet wurde mit mehr Verbindungen dagegen sogar langsamer (**155,1 → 135,8 MB/s**) – bei 50 Verbindungen war SABnzbd damit rund **2,7-mal so schnell**. Die genaue Ursache des NZBGet-Einbruchs haben wir nicht untersucht.
-2. **VPN-Leistungsverlust ermittelt (-60 % bis -74 %):**
-   * Bei identischen **20 Verbindungen** sank die Downloadrate durch den WireGuard-Tunnel von **233,1 MB/s auf 93,0 MB/s – rund 60 % weniger** – bei fast doppelter CPU-Last (~52 % statt ~29 %).
-   * Im Vergleich zum Maximum ohne VPN (50 Verbindungen mit 363,3 MB/s) lag der VPN-Durchsatz sogar rund **74 %** darunter.
-   * Dieses Limit gilt für den getesteten VPN-Server – mit einem anderen Anbieter oder Standort kann es deutlich anders ausfallen.
-3. **Kein CPU-Engpass auf 6 vCPUs:** Auf dem 2-vCPU-Server sank der Durchsatz von 20 auf 30 Verbindungen um 27 %. Mit 6 vCPUs trat dieser Engpass nicht auf: Selbst bei 50 Verbindungen und über 360 MB/s lag die CPU-Last bei ~28 %.
-4. **Fazit:** Wer maximale Downloadraten über Gigabit erzielen will, setzt auf **SABnzbd** mit nativer SSL-Verschlüsselung des Usenet-Providers (Port 563) ohne zwischengeschalteten VPN-Tunnel.
+### 3. Cloud VPS (6 vCPU, Multi-Gigabit)
+
+| Netzwerk | Downloader | Verbindungen | Durchsatz | CPU |
+| :--- | :--- | :---: | :---: | :---: |
+| Direkt | **SABnzbd** | 10 | 100,7 MB/s | ~7 % |
+| Direkt | **SABnzbd** | 20 | 279,4 MB/s | ~16 % |
+| Direkt | **SABnzbd** | 30 | 294,1 MB/s | ~18 % |
+| Direkt | **SABnzbd** | 50 | **485,9 MB/s (Maximum)** | ~28 % |
+| Direkt | **NZBGet** | 10 | 114,2 MB/s | ~8 % |
+| Direkt | **NZBGet** | 20 | 254,0 MB/s | ~20 % |
+| Direkt | **NZBGet** | 30 | 267,4 MB/s | ~20 % |
+| Direkt | **NZBGet** | 50 | **376,3 MB/s** | ~36 % |
+| VPN (Gluetun) | **SABnzbd** | 10 | 81,0 MB/s | ~7 % |
+| VPN (Gluetun) | **SABnzbd** | 20 | 115,2 MB/s | ~9 % |
+| VPN (Gluetun) | **SABnzbd** | 50 | **139,7 MB/s** | ~11 % |
+| VPN (Gluetun) | **NZBGet** | 10 | 78,8 MB/s | ~7 % |
+| VPN (Gluetun) | **NZBGet** | 20 | 106,9 MB/s | ~9 % |
+| VPN (Gluetun) | **NZBGet** | 50 | **135,5 MB/s** | ~12 % |
+
+### 4. Ältere Messung: Cloud VPS mit 2 vCPU (1 Gbit/s)
+
+Diese Werte stammen aus einer früheren Messreihe (1-GB-Testdatei über Eweka, ältere NZBGet-Version) und zeigen, was auf einem schwachen Server passiert:
+
+| Downloader | Verbindungen | Durchsatz | CPU |
+| :--- | :---: | :---: | :---: |
+| **SABnzbd** | 10 | 64,0 MB/s | ~40 % |
+| **SABnzbd** | 20 | 63,8 MB/s | ~55 % |
+| **SABnzbd** | 30 | 46,8 MB/s (-27 % Einbruch) | ~85 % (CPU-Limit) |
+| **NZBGet** | 10 | 39,4 MB/s | ~18 % |
+| **NZBGet** | 20 | 47,1 MB/s | ~25 % |
+
+### 5. Erkenntnisse
+1. **Am Raspberry Pi 5 limitiert die Leitung, nicht die Software:** Beide Downloader schöpfen die 500-Mbit/s-Leitung voll aus (~64 MB/s) und nutzen dabei nur rund ein Fünftel der CPU. Ob der Pi eine Gigabit-Leitung (~117 MB/s) ausreizt, wurde nicht gemessen – die CPU-Reserven sprechen dafür.
+2. **SABnzbd vs. NZBGet auf starker Hardware:** Mit vielen Verbindungen ist SABnzbd vorne (50 Verbindungen: 486 vs. 376 MB/s, rund **29 %** mehr) – dank `sabctools` mit AVX2-SIMD und RAM-Cache. Bei 10 Verbindungen lag NZBGet knapp vorne, bei 20 SABnzbd um rund 10 %. Anders als in älteren Versionen bricht NZBGet 26 mit mehr Verbindungen nicht mehr ein, sondern skaliert mit.
+3. **VPN-Verlust hängt von der Leitung ab:**
+   * **Am Pi (500 Mbit/s):** nur rund **5–11 %** weniger – der VPN-Server ist schneller als die Heimleitung.
+   * **Auf dem VPS:** Bei 20 Verbindungen rund **58–59 %** weniger (SABnzbd 279 → 115 MB/s), bei 50 Verbindungen rund **64–71 %** weniger (SABnzbd 486 → 140 MB/s). Ab etwa 1 Gbit/s wird der VPN-Server zum Flaschenhals.
+4. **Die CPU ist auf 6 vCPUs kein Engpass** (maximal ~36 %). Auf 2 vCPUs dagegen schon – dort lohnen mehr als 20 Verbindungen nicht.
+5. **Fazit:** Bis etwa Gigabit sind beide Downloader gleichwertig schnell, und ein VPN kostet kaum Leistung. Wer darüber hinaus maximale Downloadraten will, setzt auf **SABnzbd** mit nativer SSL-Verschlüsselung (Port 563) ohne VPN-Tunnel.
 
 </details>
 
@@ -161,6 +189,8 @@ Trage dann im Downloader als temporären Ordner `/incomplete` statt `/data/usene
 
 ---
 
+Die folgenden Blöcke gehören unter `services:` in deine `docker-compose.yml`. Sie zeigen die **Standard-Variante ohne VPN**. Nutzt du Gluetun aus [Kapitel 4.2](../Docker%20Compose%20Stack/VPNs.md#42-optional-das-netzwerk-sichern-mit-gluetun), passe sie wie im Kasten [„Mit VPN (Gluetun)“](#mit-vpn-gluetun-ports-durch-network_mode-ersetzen) beschrieben an.
+
 ### Option A: SABnzbd hinzufügen (Standard-Empfehlung)
 
 ```yaml
@@ -174,11 +204,9 @@ Trage dann im Downloader als temporären Ordner `/incomplete` statt `/data/usene
     volumes:
       - ${CONFIG_DIR:-./config}/sabnzbd:/config
       - ${DATA_DIR:-./data}:/data
+    ports:
+      - "${PORT_SABNZBD:-8080}:8080" # SABnzbd WebUI
     restart: unless-stopped
-    depends_on:
-      gluetun:
-        condition: service_healthy # erst starten, wenn der VPN-Tunnel steht
-    network_mode: "service:gluetun"
 ```
 
 ---
@@ -196,14 +224,24 @@ Trage dann im Downloader als temporären Ordner `/incomplete` statt `/data/usene
     volumes:
       - ${CONFIG_DIR:-./config}/nzbget:/config
       - ${DATA_DIR:-./data}:/data
+    ports:
+      - "${PORT_NZBGET:-6789}:6789" # NZBGet WebUI
     restart: unless-stopped
+```
+
+#### Mit VPN (Gluetun): `ports` durch `network_mode` ersetzen
+
+Läuft der Downloader hinter Gluetun, hat er keinen eigenen Netzwerk-Stack mehr. **Entferne** dann den `ports:`-Abschnitt (die Ports veröffentlicht Gluetun, siehe [Kapitel 4.2](../Docker%20Compose%20Stack/VPNs.md#gluetun-mit-wireguard-einrichten)) und ergänze stattdessen:
+
+```yaml
     depends_on:
       gluetun:
         condition: service_healthy # erst starten, wenn der VPN-Tunnel steht
-    network_mode: "service:gluetun"
+    network_mode: "service:gluetun" # gesamter Datenverkehr läuft durch den VPN-Tunnel
 ```
 
-> **Wichtiger Hinweis:** Die Zeile `network_mode: "service:gluetun"` leitet den gesamten Datenverkehr des Downloaders über den sicheren VPN-Tunnel.
+> [!WARNING]
+> `network_mode: "service:gluetun"` und `depends_on: gluetun` funktionieren **nur**, wenn der Dienst `gluetun` in derselben `docker-compose.yml` existiert. Ohne VPN führen diese Zeilen zu einem Fehler beim Start. Und `ports:` darf zusammen mit `network_mode: "service:…"` nicht verwendet werden.
 
 #### Dienst starten und Webinterface aufrufen
 
@@ -216,8 +254,10 @@ docker compose up -d
 Anschließend erreichst du das Webinterface:
 
 * **SABnzbd:** `http://deine-server-ip:8080` oder `http://<tailscale-ip>:8080`
-  * *Tipp:* Erhältst du beim Aufruf über einen Hostnamen (z. B. Tailscale MagicDNS) eine Host-Header-Sicherheitsmeldung, trage den Hostnamen unter **Einstellungen > Spezial > `host_whitelist`** ein (siehe [FAQ](../FAQ/FAQ.md#problem-sabnzbd-meldet-access-denied--host-header-fehler-tailscale--fernzugriff)). Setze **nicht** `inet_exposure = 5` – damit wäre SABnzbd ohne Anmeldung vollständig von außen bedienbar.
+  * *Tipp:* Erhältst du beim Aufruf über einen Hostnamen (z. B. Tailscale MagicDNS) eine Host-Header-Sicherheitsmeldung, trage den Hostnamen unter **Einstellungen > Spezial > `host_whitelist`** ein (siehe [FAQ](../FAQ/FAQ.md#problem-sabnzbd-meldet-access-denied--host-header-fehler-tailscale--fernzugriff)).
+  * *Zugriff über Tailscale:* SABnzbd behandelt nur private Netze (RFC 1918) als lokal – Tailscale-Adressen (`100.64.0.0/10`) gelten als **extern** und sind standardmäßig gesperrt. Trage dafür deine Netze unter **Einstellungen > Spezial > `local_ranges`** ein (z. B. `192.168.178.0/24, 100.64.0.0/10`), statt den **externen Internetzugang** (*Einstellungen > Allgemein*) auf „Volle Weboberfläche“ zu stellen. Diese Stufe öffnet die komplette Oberfläche samt Provider-Zugangsdaten für alle Nicht-lokalen Adressen und ist nur geschützt, wenn ein Benutzername und Passwort gesetzt sind – lege diese in jedem Fall fest.
 * **NZBGet:** `http://deine-server-ip:6789` oder `http://<tailscale-ip>:6789`
+  * *Sicherheit:* Das LinuxServer-Image startet mit den Standard-Zugangsdaten `nzbget` / `tegbzn6789`. Ändere sie direkt nach dem ersten Login unter **Settings > Security** (`ControlUsername`/`ControlPassword`). `link-apps.sh` liest die neuen Zugangsdaten automatisch aus der `nzbget.conf`.
 
 ---
 
@@ -245,7 +285,7 @@ Wenn du neben deiner Flatrate (z. B. Eweka) einen Block-Account (z. B. Newsgroup
    * **Priorität:** `0` für Hauptserver, `1` für Backup-Blockaccounts.
 3. **Pfade anpassen:** Unter **Einstellungen > Ordner**:
    * **Ordner für fertige Downloads:** `/data/usenet/complete`
-   * **Temporärer Download-Ordner:** `/data/usenet/incomplete` *(auf schneller SSD/NVMe)*
+   * **Temporärer Download-Ordner:** `/data/usenet/incomplete` *(bzw. `/incomplete`, wenn du ihn wie oben beschrieben auf eine separate SSD ausgelagert hast)*
 4. **Kategorien für *arr anlegen:** Unter **Einstellungen > Kategorien**:
    * **`movies`**: Ordner/Pfad `movies` (ergibt `/data/usenet/complete/movies`)
    * **`tv`**: Ordner/Pfad `tv` (ergibt `/data/usenet/complete/tv`)
@@ -274,7 +314,7 @@ Wenn du neben deiner Flatrate (z. B. Eweka) einen Block-Account (z. B. Newsgroup
    * **Connections:** Starte mit **`15–20`** Verbindungen.
    * **Level:** Setze `0` für den Hauptserver und `1` für Blockaccounts.
 4. **Pfade & Kategorien anpassen:**
-   * Unter **Settings > Paths** überprüfe bzw. setze **DestDir** auf `/data/usenet/complete` und **InterDir** auf `/data/usenet/incomplete`.
+   * Unter **Settings > Paths** überprüfe bzw. setze **DestDir** auf `/data/usenet/complete` und **InterDir** auf `/data/usenet/incomplete` (bzw. `/incomplete` bei ausgelagerter SSD).
    * Unter **Settings > Categories** die Kategorien `movies` und `tv` mit den jeweiligen Unterverzeichnissen anlegen.
 5. **Direct Unpack aktivieren (Empfohlen):**
    * Gehe in den Einstellungen auf **"UNPACK"**.

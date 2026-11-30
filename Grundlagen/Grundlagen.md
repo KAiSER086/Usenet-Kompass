@@ -20,7 +20,7 @@ Obwohl sowohl Usenet als auch Torrent (BitTorrent) zum Austausch von Dateien gen
 
 * **Usenet**
   * **Technologie:** Usenet basiert auf dem **Client-Server-Prinzip**. Du lädst Daten verschlüsselt direkt von den Servern deines Providers herunter – du lädst selbst nichts für andere Nutzer hoch.
-  * **Anonymität:** Sehr hoch. Die Verbindung besteht ausschließlich zwischen dir und dem News-Server und wird über SSL/TLS (Port 563/443) verschlüsselt. Dritte oder andere Nutzer sehen deine IP-Adresse nicht.
+  * **Privatsphäre:** Hoch gegenüber Dritten. Die Verbindung besteht ausschließlich zwischen dir und dem News-Server und wird über SSL/TLS (Port 563/443) verschlüsselt. Andere Nutzer sehen deine IP-Adresse nicht – dein Provider allerdings schon.
   * **Geschwindigkeit:** Konstant maximale Bandbreite deiner Internetverbindung, unabhängig von anderen Nutzern.
   * **Verfügbarkeit:** Wird durch die sogenannte **Retention (Vorhaltezeit)** bestimmt. Führende Provider speichern Uploads über 16 Jahre (6.000+ Tage) verlässlich auf ihren Servern.
   * **Nutzung:** Erfordert einen (meist kostenpflichtigen) Zugang zu einem Usenet-Provider.
@@ -32,13 +32,18 @@ Obwohl sowohl Usenet als auch Torrent (BitTorrent) zum Austausch von Dateien gen
   * **Verfügbarkeit:** Sobald niemand mehr eine Datei aktiv bereitstellt (seedet), ist sie verloren.
   * **Nutzung:** Meist kostenlos, birgt aber ohne komplexe Absicherung hohe Risiken.
 
-### Warum Usenet gerade in Deutschland besser ist
+### Rechtlicher Rahmen in Deutschland
 
-In Deutschland spielt der Aspekt der **Rechtslage** eine entscheidende Rolle:
+Technik und Rechtslage sind zwei verschiedene Fragen – beides sollte man auseinanderhalten:
 
-* **Rechtssicherheit und Schutz vor Abmahnungen:**
-  * **Torrent:** Da bei Torrents das Herunterladen und gleichzeitige Hochladen (**Filesharing**) untrennbar verknüpft ist, erfassen spezialisierte Kanzleien die öffentlich sichtbaren IP-Adressen im P2P-Schwarm für teure Abmahnungen.
-  * **Usenet:** Beim Usenet lädst du ausschließlich herunter (reiner Client-Server-Traffic). Deine IP-Adresse ist im Netzwerk nicht öffentlich sichtbar, und der Transfer zum Server ist TLS-verschlüsselt. Abmahnungen, wie sie bei Torrents an der Tagesordnung sind, gibt es im Usenet nicht.
+* **Was die Technik ändert:**
+  * **Torrent:** Herunterladen und gleichzeitiges Hochladen (**Filesharing**) sind untrennbar verknüpft. Die IP-Adressen im P2P-Schwarm sind öffentlich sichtbar und werden von spezialisierten Kanzleien für Abmahnungen erfasst – rechtlich geht es dabei meist um das öffentliche Zugänglichmachen (Upload).
+  * **Usenet:** Du lädst ausschließlich vom Server deines Providers herunter (reiner Client-Server-Traffic). Deine IP-Adresse ist für Dritte nicht sichtbar und die Verbindung ist TLS-verschlüsselt. Massenabmahnungen gegen reine Downloader wie bei Torrents sind daher aus dem Usenet nicht bekannt.
+* **Was die Technik nicht ändert:**
+  * Das Usenet selbst ist legal, ebenso Provider, Indexer und die hier gezeigte Software. Ob ein konkreter Download erlaubt ist, hängt aber allein vom Inhalt ab: Die Privatkopie nach § 53 UrhG ist ausgeschlossen, wenn die Vorlage offensichtlich rechtswidrig hergestellt oder öffentlich zugänglich gemacht wurde. Ein geringes Entdeckungsrisiko ist keine Erlaubnis.
+  * Dein Provider kennt deine Identität (Zahlungsdaten) und deine IP-Adresse.
+
+> Dieser Guide beschreibt die Technik. Was du damit herunterlädst, liegt in deiner Verantwortung (siehe [Rechtlicher Hinweis](../README.md#rechtlicher-hinweis)).
 
 ### Brauche ich für das Usenet ein VPN? (SSL/TLS vs. VPN)
 
@@ -47,7 +52,7 @@ Eine der häufigsten Fragen von Einsteigern lautet, ob für Usenet-Downloads zwi
 * **Direktverbindung via SSL/TLS (Standard Port 563):**
   * Verbindungen zu Usenet-Providern werden per TLS verschlüsselt – dieselbe Transportverschlüsselung wie beim Online-Banking. Sie schützt die Strecke zwischen deinem Downloader und dem Server des Providers (keine Ende-zu-Ende-Verschlüsselung: der Provider selbst sieht, was du lädst). Voraussetzung ist, dass SSL/TLS im Downloader aktiviert ist (Port 563 oder 443).
   * Dein Internetanbieter (ISP) sieht zwar, dass Daten mit einem News-Server ausgetauscht werden, kann jedoch weder Dateinamen noch Inhalte einsehen.
-  * Da es im Usenet keine P2P-Uploads an Dritte gibt, entfallen die typischen Filesharing-Abmahnrisiken vollständig.
+  * Da es im Usenet keine P2P-Uploads an Dritte gibt, entfällt das typische Filesharing-Szenario, auf dem Torrent-Abmahnungen beruhen.
   * **Vorteile:** Maximale native Leitungsgeschwindigkeit, kein zusätzlicher Verschlüsselungs-Overhead durch einen VPN-Tunnel, keine MTU-Einbußen und keine monatlichen Kosten für ein VPN-Abonnement.
 
 * **Zusätzlicher Schutz via VPN (Gluetun):**
@@ -72,7 +77,7 @@ Für diesen Guide empfiehlt sich eine schlanke Linux-Distribution wie **DietPi**
 
 #### Option 1: Raspberry Pi 5 mit DietPi (Der stromsparende Homeserver)
 
-* **Vorteile:** Sehr geringer Stromverbrauch (ca. 3–5 Watt), geräuschlos, kompakt und vollkommen ausreichend für Downloader (SABnzbd/NZBGet), *arr-Apps und Direct-Play-Streaming.
+* **Vorteile:** Sehr geringer Stromverbrauch (ca. 3 Watt im Leerlauf, unter Last mit NVMe/Festplatte meist 5–10 Watt), geräuschlos, kompakt und vollkommen ausreichend für Downloader (SABnzbd/NZBGet), *arr-Apps und Direct-Play-Streaming.
 * **Beachte:** Ein Single-Board-Computer (ARM CPU) stößt an Grenzen bei rechenintensiver Video-Transkodierung in Echtzeit.
 
 #### Option 2: Intel N100 / N97 Mini-PC (Die moderne Allround-Empfehlung)
@@ -82,8 +87,9 @@ Für diesen Guide empfiehlt sich eine schlanke Linux-Distribution wie **DietPi**
 
 #### Option 3: Cloud VPS & Dedicated Server (Das flexible Offsite-Setup)
 
-* **Vorteile:** Keine Hardware-Anschaffungskosten, professionelles Hosting im Rechenzentrum mit garantierter Gigabit- oder Multi-Gigabit-Anbindung (oft 1–2,5 Gbit/s symmetrisch) und fester öffentlicher IP. Perfekt, wenn das heimische Internet zu langsam ist oder der private Router nicht durch 24/7-Downloads ausgelastet werden soll.
-* **Typisches Setup:** Instanzen mit 2–6+ vCPUs (z. B. AMD EPYC bei Hetzner Cloud, Netcup etc.) und NVMe-Speicher. Auf leistungsstarken Systemen lassen sich Usenet-Downloads direkt über SSL (Port 563) mit maximalen Durchsätzen von über 360 MB/s betreiben.
+* **Vorteile:** Keine Hardware-Anschaffungskosten, professionelles Hosting im Rechenzentrum mit Gigabit-Anbindung (je nach Anbieter und Tarif auch Multi-Gigabit) und fester öffentlicher IP. Perfekt, wenn das heimische Internet zu langsam ist oder der private Router nicht durch 24/7-Downloads ausgelastet werden soll.
+* **Typisches Setup:** Instanzen mit 2–6+ vCPUs (z. B. AMD EPYC bei Hetzner Cloud, Netcup etc.) und NVMe-Speicher. In unseren Messungen erreichte ein 2-vCPU-VPS mit 1-Gbit/s-Anbindung rund 64 MB/s (ältere Messung), ein 6-vCPU-VPS mit Multi-Gigabit-Anbindung direkt über SSL (Port 563) bis zu 486 MB/s (siehe [Benchmarks in Kapitel 5.0](../Downloader/Sabnzbd%20vs%20NZBGet.md#sabnzbd-vs-nzbget-performance-vergleich--systemarchitektur)).
+* **Beachte:** Speicherplatz ist im Rechenzentrum teuer – für eine große Mediathek brauchst du entsprechend Volumen- oder Storage-Boxen, und für Streams nach Hause zählt dann deine heimische Download-Bandbreite.
 
 #### Option 4: Bestehendes NAS (Synology, QNAP, Unraid, TrueNAS)
 
@@ -148,7 +154,7 @@ Nicht jeder Fernseher oder Browser versteht jeden Codec. In den Hardware-Chips d
 * **AV1 (AOMedia Video 1):**
   * *Der moderne Hoffnungsträger:* Entwickelt von einem Konsortium aus Tech-Giganten (Google, Netflix, Amazon, Apple, Meta, Intel, Mozilla), um das teure Lizenzchaos von HEVC zu beenden. Bietet ~30 % bessere Effizienz als HEVC.
   * *Usenet-Relevanz:* Immer mehr P2P- und Web-Releases erscheinen in AV1, da die Dateigrößen bei brillanter Bildqualität sehr gering ausfallen.
-  * *Die große Falle heute:* **Ohne Hardware-Decoder wird AV1 schnell zur Ruckelfalle.** Ältere Smart-TVs, ältere Fire TV Sticks (vor 4K Max 2nd Gen) und Apple TV 4K bis einschließlich 3. Generation (A15) haben keine AV1-Hardwaredecodierung – erst das Apple TV 4K der 4. Generation (2026, A19) bringt sie mit. Software-Decoding (z. B. per `dav1d`) gelingt flüssig nur auf leistungsstarken Geräten wie PCs, Macs oder aktuellen Smartphones; die schwachen Prozessoren in Fernsehern und Streaming-Sticks kommen damit meist nicht hinterher – dann ruckelt das Bild oder der Server muss transkodieren. Auf AV1 sollte man aktuell nur setzen, wenn die eigenen Abspielgeräte neu genug sind (Smart-TVs ab ca. 2021/2022, moderne Streaming-Boxen).
+  * *Die große Falle heute:* **Ohne Hardware-Decoder wird AV1 schnell zur Ruckelfalle.** Ältere Smart-TVs, ältere Fire TV Sticks (z. B. Fire TV Stick 3. Gen., Lite und der erste Fire TV Stick 4K von 2018 – AV1 kann erst der Fire TV Stick 4K Max ab 2021) und Apple TV 4K bis einschließlich 3. Generation (A15) haben keine AV1-Hardwaredecodierung – erst das Apple TV 4K der 4. Generation (2026, A19) bringt sie mit. Software-Decoding (z. B. per `dav1d`) gelingt flüssig nur auf leistungsstarken Geräten wie PCs, Macs oder aktuellen Smartphones; die schwachen Prozessoren in Fernsehern und Streaming-Sticks kommen damit meist nicht hinterher – dann ruckelt das Bild oder der Server muss transkodieren. Auf AV1 sollte man aktuell nur setzen, wenn die eigenen Abspielgeräte neu genug sind (Smart-TVs ab ca. 2021/2022, moderne Streaming-Boxen).
 
 ---
 
