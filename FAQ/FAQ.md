@@ -92,7 +92,49 @@ Dieses Kapitel behandelt die häufigsten Stolpersteine und Fehlermeldungen bei d
 
 ---
 
-## 3. Streaming & Hardware-Transkodierung
+### Problem: Gluetun bleibt „unhealthy“ oder die Dienste dahinter haben kein Netzwerk
+* **Symptom:** `docker compose ps` zeigt Gluetun als `unhealthy` oder `restarting`; SABnzbd, Sonarr & Co. starten nicht oder sind nicht erreichbar.
+* **Diagnose:** `docker logs gluetun --tail 50` zeigt fast immer die Ursache.
+* **Häufige Ursachen & Lösungen:**
+  * **Falsche WireGuard-Daten** (Log: `i/o timeout`, Handshake kommt nicht zustande): `WIREGUARD_PRIVATE_KEY` und `WIREGUARD_ADDRESSES` müssen exakt aus der WireGuard-Konfiguration deines Anbieters stammen. Bei Mullvad gilt ein Schlüssel pro Gerät – wurde das Gerät im Mullvad-Konto entfernt (z. B. wegen des Gerätelimits), ist der Schlüssel ungültig.
+  * **Ländername nicht erkannt:** `SERVER_COUNTRIES` erwartet englische Namen (`Germany`, `Netherlands`, `Switzerland`).
+  * **`/dev/net/tun` fehlt** (z. B. in einem Proxmox-LXC-Container): Das TUN-Gerät muss auf dem Host verfügbar und an den Container durchgereicht sein.
+* **Wichtig nach einem Neustart von Gluetun:** Container mit `network_mode: "service:gluetun"` hängen am Netzwerk des *alten* Gluetun-Containers. Startest du Gluetun einzeln neu (`docker restart gluetun`), verlieren sie ihr Netzwerk. Starte sie danach ebenfalls neu – oder nutze gleich `docker compose up -d` bzw. `docker compose restart`, das berücksichtigt die Abhängigkeiten.
+
+---
+
+### Problem: Indexer blockiert oder Prowlarr-Test schlägt hinter dem VPN fehl
+* **Symptom:** Der Verbindungstest eines Indexers in Prowlarr meldet `403 Forbidden`, eine Cloudflare-Seite oder einen Timeout – ohne VPN funktioniert er.
+* **Ursache:** Manche Indexer sperren bekannte VPN-IP-Adressen oder einzelne VPN-Server, um Missbrauch zu verhindern.
+* **Lösung:**
+  1. Anderen VPN-Server bzw. ein anderes Land probieren (`SERVER_COUNTRIES`/`SERVER_CITIES` in der `.env`), danach `docker compose up -d`.
+  2. Beim Indexer nachfragen, ob VPN-Zugriffe erlaubt sind – viele nennen das in ihren Regeln.
+  3. Als letzte Option Prowlarr aus dem VPN herausnehmen (eigene `ports:` statt `network_mode: "service:gluetun"`). Dann ändern sich die Adressen: Prowlarr erreicht Sonarr/Radarr über `http://gluetun:8989` bzw. `http://gluetun:7878`. In der Gegenrichtung trägst du als *Prowlarr Server* `http://<server-ip>:9696` ein – Container hinter Gluetun nutzen dessen DNS und können Docker-Namen wie `prowlarr` nicht zuverlässig auflösen; die Server-IP funktioniert, solange dein Heimnetz in `FIREWALL_OUTBOUND_SUBNETS` steht.
+
+---
+
+## 3. Downloads & Import
+
+### Problem: Download schlägt fehl (fehlende Artikel / „Aborted“)
+* **Symptom:** SABnzbd meldet `Aborted, cannot be completed` bzw. zu viele fehlende Artikel, NZBGet `FAILURE/HEALTH`; die Reparatur per PAR2 reicht nicht aus.
+* **Ursache:** Teile des Uploads wurden per **Takedown (DMCA/NTD)** entfernt oder der Upload war von Anfang an unvollständig (siehe [Kapitel 2.1](../Provider%20%26%20Indexer/Provider%20%26%20Indexer.md#warum-fehlen-manchmal-teile-takedowns-dmca--ntd)).
+* **Lösung:**
+  * **Nichts tun müssen:** Sonarr und Radarr erkennen den Fehlschlag (*Settings > Download Clients > Failed Download Handling*, standardmäßig aktiv), setzen das Release auf die Blockliste und suchen automatisch ein anderes.
+  * **Dauerhaft verbessern:** Einen **Block-Account auf einem anderen Backbone** als Backup-Server eintragen (Priorität/Level `1`, siehe [Kapitel 5.2](../Downloader/Sabnzbd%20vs%20NZBGet.md#52-downloader-konfigurieren-usenet-provider--server-prioritäten)).
+
+---
+
+### Problem: Import schlägt fehl („No files found are eligible for import“ / „path does not exist“)
+* **Symptom:** Der Download ist im Downloader fertig, aber Sonarr/Radarr importieren ihn nicht und melden einen Pfad- oder Importfehler.
+* **Ursache & Lösung – Checkliste:**
+  1. **Kategorie stimmt nicht:** Die Kategorie im Download-Client von Sonarr (`tv`) bzw. Radarr (`movies`) muss im Downloader existieren und nach `/data/usenet/complete/tv` bzw. `/data/usenet/complete/movies` zeigen.
+  2. **Pfade passen nicht zusammen:** Downloader, Sonarr und Radarr müssen dasselbe Volume `/data` sehen. Meldet der Downloader z. B. `/downloads/...`, Sonarr kennt aber nur `/data/...`, findet Sonarr die Datei nicht. Lösung: überall `${DATA_DIR}:/data` und im Downloader `/data/usenet/complete` als Zielordner – *kein* Remote Path Mapping.
+  3. **Rechte:** Die Dateien müssen für `PUID`/`PGID` lesbar und verschiebbar sein (siehe [Permission denied](#fehler-permission-denied-oder-container-können-keine-dateien-schreiben)).
+  4. **Unpassender Inhalt:** Enthält der Download nur `.rar`-Archive (Entpacken fehlgeschlagen) oder ein Musterbeispiel (*Sample*), gibt es nichts zu importieren – Verlauf im Downloader prüfen.
+
+---
+
+## 4. Streaming & Hardware-Transkodierung
 
 ### Problem: Transkodierung in Jellyfin schlägt fehl (Grünes Bild, Fehler oder 100 % CPU-Last)
 * **Symptom:** Beim Abspielen von Videos mit Transkodierung bricht die Wiedergabe ab oder der Prozessor schlägt an den 100 %-Anschlag, obwohl Intel QuickSync oder VAAPI aktiv sein sollten.
@@ -129,7 +171,7 @@ Dieses Kapitel behandelt die häufigsten Stolpersteine und Fehlermeldungen bei d
 
 ---
 
-## 4. Docker & System-Fehler
+## 5. Docker & System-Fehler
 
 ### Fehler: `bind: address already in use` beim Start
 * **Symptom:** `docker compose up -d` bricht mit einem Port-Konflikt ab.

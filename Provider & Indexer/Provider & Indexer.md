@@ -16,6 +16,23 @@ Der Usenet-Provider ist der grundlegende Baustein deines Setups. Er gewährt dir
 
 ---
 
+### Warum fehlen manchmal Teile? Takedowns (DMCA & NTD)
+
+Retention allein sagt nicht, ob ein Release noch vollständig ist. Rechteinhaber lassen urheberrechtlich geschützte Uploads gezielt von den Servern entfernen:
+
+* **DMCA (USA):** Löschanfragen nach US-Recht. Betroffen sind vor allem Backbones mit Servern in den USA; dort verschwinden einzelne Artikel oft erst nach einiger Zeit.
+* **NTD (Notice and Takedown, EU/Niederlande):** Europäische Variante, die viele Provider mit Servern in den Niederlanden anwenden. Deutsche Rechteinhaber nutzen sie intensiv – deutsche Releases werden deshalb oft **innerhalb weniger Stunden** entfernt.
+
+Ein Takedown löscht meist nur einige Artikel. Fehlen mehr Teile, als die PAR2-Reparaturdaten ersetzen können, scheitert der Download („fehlende Artikel“). Daraus ergeben sich drei Faustregeln:
+
+1. **Backbones mischen:** Unterschiedliche Backbones setzen Takedowns unterschiedlich schnell um. Ein Block-Account auf einem **anderen Backbone** als dein Hauptanbieter kann fehlende Teile oft noch liefern.
+2. **Schnell sein:** Sonarr und Radarr greifen neue Releases per RSS automatisch auf – je kürzer die Zeit zwischen Upload und Download, desto geringer das Risiko.
+3. **Verschleierte Uploads:** Deutsche Releases werden deshalb häufig mit zufälligen Dateinamen („obfuscated“) gepostet. Nur der Indexer kennt die Zuordnung – ein weiterer Grund, warum gute deutsche Indexer so wichtig sind.
+
+Scheitert ein Download trotzdem, sucht Sonarr bzw. Radarr dank *Failed Download Handling* automatisch ein anderes Release (siehe [FAQ](../FAQ/FAQ.md#problem-download-schl%C3%A4gt-fehl-fehlende-artikel--aborted)).
+
+---
+
 ### Bekannte Provider & Deals
 
 Bekannte Anbieter sind beispielsweise **Eweka** (Omicron-Backbone, sehr beliebt in Europa mit herausragender Retention) oder **NewsgroupDirect** (ideal auch für günstige Block-Accounts, eng mit dem UsenetExpress-Netzwerk verbunden). Wichtig ist vor allem, dass Haupt-Provider und Block-Account auf **unterschiedlichen Backbones** laufen – sonst fehlen beim Backup dieselben Teile wie beim Hauptanbieter. Welcher Anbieter zu welchem Backbone gehört, ändert sich gelegentlich; aktuelle Übersichten findest du in den unten verlinkten Quellen.

@@ -162,13 +162,17 @@ Nicht jeder Fernseher oder Browser versteht jeden Codec. In den Hardware-Chips d
 
 Richte deine Qualitätsprofile nach deinen Endgeräten und Speicherwünschen aus:
 
-* **4K HDR & Dolby Vision (Filme & Serien):** **2160p WEB-DL** mit Codec **H.265 (HEVC)** und Audio **E-AC3 / Atmos**. Überragende Bildqualität, satte Farben und handliche 15–30 Mbit/s Bitrate – läuft butterweich auf jedem 4K-Smart-TV ohne Ruckeln.
+* **4K HDR & Dolby Vision (Filme & Serien):** **2160p WEB-DL** mit Codec **H.265 (HEVC)** und Audio **E-AC3 / Atmos**. Überragende Bildqualität, satte Farben und handliche 15–30 Mbit/s Bitrate – läuft flüssig auf 4K-Smart-TVs mit HEVC-Decoder. *Achtung bei Dolby Vision, siehe Hinweis unten.*
 * **1080p SDR (Maximale Kompatibilität):** **1080p WEB-DL** mit Codec **H.264 (AVC)** und Audio **E-AC3 / AAC**. Läuft auf absolut jedem Gerät (auch alten Tablets oder unterwegs), startet verzögerungsfrei und schont Speicherplatz.
 * **Platzsparendes Serien-Archiv:** Wer viele Staffeln dauerhaft archivieren möchte und moderne Abspielgeräte nutzt, kann auch bei Serien auf **1080p H.265 (HEVC)** setzen, um rund 40–50 % Speicherplatz gegenüber H.264 zu sparen.
 * **UHD Remux (Enthusiasten):** Nur gezielt für persönliche Film-Highlights anfordern, wenn ein potenter Streaming-Client (Apple TV 4K, Shield Pro), ein AV-Receiver und eine Gigabit-Netzwerkanbindung vorhanden sind.
 
+> [!WARNING]
+> **Dolby Vision ohne HDR-Rückfallebene (DV Profil 5):** Viele Streaming-Releases enthalten Dolby Vision in *Profil 5* – ohne zusätzliche HDR10-Basisschicht. Auf Fernsehern und Playern **ohne** Dolby-Vision-Unterstützung zeigt das Bild dann lila/grüne Farbstiche, oder Jellyfin muss per Tone-Mapping transkodieren (auf einem Raspberry Pi praktisch unmöglich). Releases mit **DV + HDR10** (z. B. `DV.HDR` im Namen, Profil 8) sind unkritisch: Geräte ohne Dolby Vision nutzen einfach die HDR10-Schicht.
+> Hat nicht jedes deiner Abspielgeräte Dolby Vision, schließe solche Releases in Sonarr/Radarr aus – siehe [Kapitel 6.4](../Arr-Stack/Prowlarr%2C%20Sonarr%2C%20Radarr.md#das-empfohlene-dach-scoring-modell).
+
 > [!TIP]
-> **Hilfe bei Pufferung & Ruckeln:** Falls ein Video auf deinem Fernseher trotz schneller Leitung buffert (z. B. durch 100-Mbit/s-Netzwerkports am TV, PGS-Untertitel-Einbrennen oder Audio-Inkompatibilitäten), findest du die Ursachen und Lösungen in unserem [FAQ-Kapitel: Video buffert oder ruckelt](../FAQ/FAQ.md#3-streaming--hardware-transkodierung).
+> **Hilfe bei Pufferung & Ruckeln:** Falls ein Video auf deinem Fernseher trotz schneller Leitung buffert (z. B. durch 100-Mbit/s-Netzwerkports am TV, PGS-Untertitel-Einbrennen oder Audio-Inkompatibilitäten), findest du die Ursachen und Lösungen in unserem [FAQ-Kapitel: Video buffert oder ruckelt](../FAQ/FAQ.md#4-streaming--hardware-transkodierung).
 
 ---
 

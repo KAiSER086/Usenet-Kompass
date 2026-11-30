@@ -192,7 +192,7 @@ sudo find ./data -type f -exec chmod 664 {} +
 Prowlarr fungiert als Schaltzentrale für alle Suchanfragen.
 
 1. **Webinterface aufrufen:** Öffne `http://<deine-tailscale-ip>:9696` (oder deine Server-IP) im Browser und erstelle dein Admin-Konto.
-2. **Download-Client verbinden:**
+2. **Download-Client verbinden (optional):** Nur nötig, wenn du direkt in Prowlarr suchen und Releases von Hand an den Downloader schicken willst. Für die Automatisierung über Sonarr und Radarr braucht Prowlarr keinen Download-Client.
    * Gehe zu **Settings > Download Clients** und klicke auf **(+)**.
    * Wähle **SABnzbd** (Port `8080`) oder **NZBGet** (Port `6789`).
    * **Host:** `127.0.0.1` mit VPN (gemeinsames Gluetun-Netzwerk) bzw. `sabnzbd`/`nzbget` ohne VPN.
@@ -345,6 +345,9 @@ Jedes gefundene Release wird von Sonarr/Radarr anhand seiner Metadaten und Relea
 | **`German`** | **`+1000`** | **Solider Standard:** Release mit deutscher Tonspur. Da ein `German DL`-Release auch eine deutsche Tonspur hat, erfüllt es beide Formate (zusammen `+2500`) und liegt damit immer vorne. |
 | **`Repack/Proper`** | **`+5`** | Bevorzugt korrigierte Releases (`REPACK`, `PROPER`, `RERIP`) gegenüber dem fehlerhaften Original – nötig, weil *Propers and Repacks* auf `Do Not Prefer` steht. |
 | **German Unwanted** *(optional, manuell)*: `Line/Mic Dubbed` *(nur Radarr)*, `LQ`, `LQ (Release Title)`, `German LQ`, `German LQ (release title)`, `German Microsized` | **`-35000`** | **Ausschluss:** Kinoton-Mitschnitte, bekannte Low-Quality-Gruppen und stark überkomprimierte Releases werden nie geladen. So empfiehlt es auch der TRaSH-Guide für deutsche Profile. |
+
+> [!TIP]
+> **Optional bei Geräten ohne Dolby Vision:** Importiere zusätzlich das TRaSH-Format **`DV (w/o HDR fallback)`** und gib ihm **`-10000`**. Damit werden Dolby-Vision-Releases ohne HDR10-Basisschicht nie geladen, die auf solchen Geräten falsche Farben zeigen oder transkodiert werden müssten (Hintergrund in [Kapitel 1.3](../Grundlagen/Grundlagen.md#13-video---audio-codecs-verstehen-der-schlüssel-zu-ruckelfreiem-streaming)).
 
 > [!NOTE]
 > **Kinomitschnitte (CAM, Telesync, Telecine):** Das sind in Sonarr/Radarr **Qualitätsstufen**, keine Custom Formats. Sie werden ausgeschlossen, indem sie im Qualitätsprofil (*Settings > Profiles > Qualities*) **nicht angehakt** sind – in den Standardprofilen wie `HD-1080p` ist das bereits der Fall.
