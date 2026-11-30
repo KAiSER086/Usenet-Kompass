@@ -109,7 +109,10 @@ services:
 > Sensible Schlüssel wie `WIREGUARD_PRIVATE_KEY` gehören nicht in die `docker-compose.yml`, sondern in die `.env` (siehe [3.2 Konfigurationsverwaltung](Docker%20Compose%20Stack.md#32-konfigurationsverwaltung-env--log-rotation)). Docker Compose setzt die Werte beim Start automatisch ein; steht hinter `:-` ein Wert, wird er genutzt, falls die Variable in der `.env` fehlt. Alle weiteren Snippets im Guide folgen diesem Prinzip.
 
 > **Wichtig für die Kommunikation mit deinem Heimnetz:**
-> Die Webinterfaces erreichst du aus dem LAN über die `ports`-Freigaben von Gluetun. Die integrierte Firewall von Gluetun blockiert aber alle Verbindungen, die *aus* dem Tunnel-Netzwerk heraus nicht durch das VPN laufen. Mit `FIREWALL_OUTBOUND_SUBNETS=192.168.178.0/24` erlaubst du den Containern hinter Gluetun, Geräte in deinem Heimnetz zu erreichen (z. B. ein NAS, Jellyfin über die LAN-IP oder Antworten an Geräte außerhalb des Docker-Netzes). Falls dein Heimnetz einen anderen IP-Bereich nutzt (z. B. `192.168.1.0/24` oder `10.0.0.0/24`), passe diesen Wert entsprechend an.
+> * **Eingehend (Weboberflächen):** Die Webinterfaces erreichst du aus dem LAN – und per Tailscale – über die `ports`-Freigaben von Gluetun. Dafür ist keine weitere Einstellung nötig; Gluetun beantwortet eingehende Verbindungen automatisch über das lokale Netz.
+> * **Ausgehend (Container → Heimnetz):** Die Firewall von Gluetun blockiert alle Verbindungen, die die Container hinter Gluetun *selbst aufbauen* und die nicht durch das VPN laufen. Mit `FIREWALL_OUTBOUND_SUBNETS=192.168.178.0/24` erlaubst du ihnen, Geräte in deinem Heimnetz zu erreichen – z. B. ein NAS, einen Jellyfin auf einem anderen Rechner oder deinen Router. Nutzt dein Heimnetz einen anderen IP-Bereich (z. B. `192.168.1.0/24` oder `10.0.0.0/24`), passe den Wert an.
+>
+> *(Beides haben wir mit einem Test-Stack geprüft: Ohne die Variable bleiben die Weboberflächen aus LAN und Tailscale erreichbar, aber Sonarr kann z. B. den Router im Heimnetz nicht mehr ansprechen.)*
 
 <details>
 <summary><b>Fallback: Du möchtest trotzdem den "alten Onkel" OpenVPN nutzen? (Klick hier)</b></summary>
@@ -185,17 +188,20 @@ Sobald du verbunden bist, kannst du über die private **Tailscale-IP-Adresse** d
 
 ---
 
-### Wichtig für Gluetun: Tailscale-Subnetz freigeben (`100.64.0.0/10`)
+### Gluetun & Tailscale: Wann muss `100.64.0.0/10` freigegeben werden?
 
-Wenn du Gluetun als VPN für Downloader und Arr-Dienste nutzt, blockiert dessen Firewall standardmäßig alle eingehenden Verbindungen außerhalb deines lokalen Heimnetzes.
+**Für den Zugriff auf deine Weboberflächen per Tailscale: gar nicht.** Eingehende Verbindungen über die Ports von Gluetun funktionieren auch ohne zusätzliche Freigabe.
 
-Da Tailscale allen Geräten IP-Adressen aus dem standardisierten CGNAT-Bereich **`100.64.0.0/10`** (Bereich `100.64.0.0` bis `100.127.255.255`) zuweist, musst du dieses Subnetz in deiner `.env` bzw. `docker-compose.yml` bei `FIREWALL_OUTBOUND_SUBNETS` eintragen:
+Tailscale vergibt Adressen aus dem CGNAT-Bereich **`100.64.0.0/10`** (`100.64.0.0` bis `100.127.255.255`). Diesen Bereich brauchst du bei `FIREWALL_OUTBOUND_SUBNETS` nur, wenn Container **hinter Gluetun** selbst Geräte in deinem Tailnet erreichen sollen – z. B. Sonarr/Radarr, die auf ein NAS oder einen Jellyfin-Server zugreifen, der nur per Tailscale erreichbar ist:
 
 ```env
 FIREWALL_OUTBOUND_SUBNETS=192.168.178.0/24,100.64.0.0/10
 ```
 
-*(Hinweis: Unser interaktiver `install.sh`-Installer konfiguriert diesen Eintrag bereits automatisch für dich!)*
+*(Der `install.sh`-Installer trägt den Bereich automatisch ein, wenn du Tailscale aktivierst – das schadet nicht und deckt diesen Fall mit ab.)*
+
+> [!NOTE]
+> **SABnzbd über Tailscale:** SABnzbd selbst behandelt Tailscale-Adressen als extern und sperrt sie standardmäßig. Das ist unabhängig von Gluetun und wird über `local_ranges` gelöst – siehe [Kapitel 5.1](../Downloader/Sabnzbd%20vs%20NZBGet.md#dienst-starten-und-webinterface-aufrufen).
 
 ---
 

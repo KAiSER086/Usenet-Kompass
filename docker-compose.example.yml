@@ -28,7 +28,7 @@ services:
       - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
       - WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES} # Deine WireGuard-IP
       - SERVER_COUNTRIES=${SERVER_COUNTRIES:-Netherlands}
-      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS:-192.168.178.0/24} # Erlaube Zugriff aus lokalem Heimnetz (bei Tailscale: 192.168.178.0/24,100.64.0.0/10)
+      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS:-192.168.178.0/24} # Ausgehend: Container hinter Gluetun dürfen Geräte im Heimnetz erreichen (Tailscale-Geräte: ,100.64.0.0/10 ergänzen)
       - TZ=${TZ:-Europe/Berlin}
       - PUID=${PUID:-1000} # Deine PUID (Terminal: 'id -u')
       - PGID=${PGID:-1000} # Deine PGID (Terminal: 'id -g')
@@ -161,6 +161,7 @@ services:
   seerr:
     image: ghcr.io/seerr-team/seerr:latest
     container_name: seerr
+    user: "${PUID:-1000}:${PGID:-1000}" # Seerr mit deinem Benutzer ausführen (Schreibrechte auf ./config/seerr)
     <<: *default-logging
     init: true
     environment:

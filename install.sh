@@ -777,9 +777,9 @@ if [ "$USE_VPN" = true ]; then
         if [[ "$LAN_SUBNET" != *"100.64.0.0/10"* ]]; then
             LAN_SUBNET="${LAN_SUBNET},100.64.0.0/10"
         fi
-        echo -e "${GREEN}✓ Gluetun Firewall-Bypass gesetzt: Lokales Netz (${CHOSEN_SUBNET}), Docker-Bridge (172.16.0.0/12) & Tailscale (100.64.0.0/10).${NC}"
+        echo -e "${GREEN}✓ Gluetun-Freigaben für ausgehende Verbindungen gesetzt: Lokales Netz (${CHOSEN_SUBNET}), Docker-Bridge (172.16.0.0/12) & Tailscale-Geräte (100.64.0.0/10).${NC}"
     else
-        echo -e "${GREEN}✓ Gluetun Firewall-Bypass auf lokales Heimnetz (${CHOSEN_SUBNET}) & Docker-Bridge (172.16.0.0/12) gesetzt.${NC}"
+        echo -e "${GREEN}✓ Gluetun-Freigaben für ausgehende Verbindungen gesetzt: Lokales Heimnetz (${CHOSEN_SUBNET}) & Docker-Bridge (172.16.0.0/12).${NC}"
     fi
 fi
 
@@ -1279,6 +1279,8 @@ cat <<EOF >> "$INSTALL_DIR/docker-compose.yml"
     image: ghcr.io/seerr-team/seerr:latest
     container_name: seerr
     <<: *default-logging
+    # Seerr als dein Benutzer ausführen (Standard im Image: UID 1000) – sonst fehlen Schreibrechte auf ./config/seerr
+    user: "\${PUID}:\${PGID}"
     init: true
     environment:
       - TZ=\${TZ}
@@ -1347,9 +1349,11 @@ if [ "$(id -u)" -eq 0 ] || [ "$(stat -c '%u' "$INSTALL_DIR/data" 2>/dev/null)" !
     $SUDO chown -R "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/config" "$INSTALL_DIR/data" 2>/dev/null || true
     $SUDO chown "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/.env" "$INSTALL_DIR/docker-compose.yml" 2>/dev/null || true
 fi
-# Seerr läuft im Container fest als Benutzer 'node' (UID/GID 1000) und ignoriert PUID/PGID
-if [ "$(stat -c '%u' "$INSTALL_DIR/config/seerr" 2>/dev/null)" != "1000" ]; then
-    chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || $SUDO chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || true
+# Seerr läuft per 'user: PUID:PGID'. Ältere Installationen haben ./config/seerr auf UID 1000 gesetzt – zurück an PUID geben.
+if [ -d "$INSTALL_DIR/config/seerr" ] && [ -n "$(find "$INSTALL_DIR/config/seerr" ! -uid "$CURRENT_UID" -print -quit 2>/dev/null)" ]; then
+    if ! chown -R "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/config/seerr" 2>/dev/null && ! $SUDO chown -R "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/config/seerr" 2>/dev/null; then
+        echo -e "${YELLOW}⚠️  Konnte die Rechte von $INSTALL_DIR/config/seerr nicht anpassen. Bitte ausführen: ${BOLD}sudo chown -R ${CURRENT_UID}:${CURRENT_GID} $INSTALL_DIR/config/seerr${NC}"
+    fi
 fi
 
 START_NOW="J"

@@ -59,7 +59,11 @@ Wenn du einen Mini-PC mit Intel-Prozessor (z. B. Intel N100 oder Core-i) nutzt, 
 3. **Mediatheken anlegen:**
    * **Filme:** Ordner `/data/media/movies` auswählen.
    * **Serien:** Ordner `/data/media/tv` auswählen.
+   * **Deutsche Metadaten:** Setze in beiden Bibliotheken **Bevorzugte Sprache für Metadaten** auf **Deutsch** und **Land/Region** auf **Deutschland** (bzw. Österreich/Schweiz). Dann erscheinen Titel, Beschreibungen, Poster und Altersfreigaben (FSK) auf Deutsch.
 4. **Fertig:** Jellyfin lädt nun automatisch Filmplakate, Beschreibungen und Metadaten herunter.
+
+> [!TIP]
+> **Nachträglich umstellen:** Die Spracheinstellung findest du später unter **Dashboard > Bibliotheken > (Bibliothek) > Verwalten**. Danach die Bibliothek mit **Metadaten aktualisieren > Alle Metadaten ersetzen** neu einlesen.
 
 ---
 
@@ -103,6 +107,7 @@ Füge Seerr zu deiner `docker-compose.yml` hinzu:
   seerr:
     image: ghcr.io/seerr-team/seerr:latest
     container_name: seerr
+    user: "${PUID:-1000}:${PGID:-1000}" # Seerr mit deinem Benutzer ausführen (Schreibrechte auf ./config/seerr)
     init: true
     environment:
       - TZ=${TZ:-Europe/Berlin}
@@ -118,9 +123,10 @@ Füge Seerr zu deiner `docker-compose.yml` hinzu:
 ```
 
 > [!IMPORTANT]
-> **Dateirechte für Seerr:** Seerr läuft im Container fest als Benutzer `node` (UID/GID `1000`) und ignoriert `PUID`/`PGID`. Weicht deine PUID von 1000 ab oder wurde der Ordner von Docker als `root` angelegt, kann Seerr seine Datenbank nicht schreiben. Setze daher vor dem Start:
+> **Dateirechte für Seerr:** Seerr kennt keine `PUID`/`PGID`-Variablen – das Image läuft standardmäßig als Benutzer `node` (UID `1000`). Die Zeile `user: "${PUID}:${PGID}"` startet Seerr stattdessen mit deinem Benutzer, damit es in `./config/seerr` schreiben darf. Ohne sie bricht Seerr bei einer PUID ungleich 1000 mit `EACCES: permission denied` ab.
+> Lege den Ordner vor dem ersten Start an (`mkdir -p ./config/seerr`). Hattest du ihn früher auf `1000:1000` umgestellt, gib ihn an deinen Benutzer zurück:
 > ```bash
-> mkdir -p ./config/seerr && sudo chown -R 1000:1000 ./config/seerr
+> sudo chown -R "$(id -u):$(id -g)" ./config/seerr
 > ```
 
 Stack aktualisieren:
@@ -173,7 +179,13 @@ Navigiere in Seerr zu **Einstellungen > Dienste** und füge deine Server hinzu:
   * **Stammordner:** `/data/media/tv`
 
 #### Schritt 3: Fertigstellen
-Sind Qualitätsprofil und Stammordner bei beiden Servern gewählt, klicke jeweils auf **„Speichern“**. Nun ist dein automatisierter Medien-Workflow komplett einsatzbereit!
+Sind Qualitätsprofil und Stammordner bei beiden Servern gewählt, klicke jeweils auf **„Speichern“**.
+
+#### Schritt 4: Seerr auf Deutsch & DACH-Region einstellen
+Unter **Einstellungen > Allgemein**:
+* **Anzeigesprache:** Deutsch.
+* **Region für „Entdecken“:** Deutschland (bzw. Österreich/Schweiz) – Trends, Kino- und Streaming-Starts sowie Altersfreigaben beziehen sich dann auf deine Region.
+* **Sprache für „Entdecken“:** optional Deutsch, wenn du bevorzugt deutschsprachige Produktionen vorgeschlagen bekommen möchtest. Nun ist dein automatisierter Medien-Workflow komplett einsatzbereit!
 
 ---
 
