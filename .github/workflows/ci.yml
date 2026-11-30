@@ -34,6 +34,22 @@ jobs:
           severity: warning
         continue-on-error: true
 
+      - name: Dry-Run aller Varianten (Downloader/VPN) inkl. 'docker compose config'
+        run: |
+          set -e
+          bash install.sh --dry-run
+          bash install.sh --dry-run --downloader nzbget
+          bash install.sh --dry-run --vpn wireguard --vpn-provider mullvad --wireguard-key dGVzdA== --wireguard-ip 10.64.0.2/32
+          bash install.sh --dry-run --vpn wireguard --vpn-provider custom --wireguard-key dGVzdA== --wireguard-ip 10.64.0.2/32 --wireguard-endpoint 203.0.113.10:51820 --wireguard-public-key cHVi
+          bash install.sh --dry-run --downloader nzbget --vpn openvpn --vpn-provider protonvpn --openvpn-user user --openvpn-pass "p'a\$s\"w#rd" --tailscale
+
+      - name: Dry-Run darf einen per --dir angegebenen Ordner nicht anfassen
+        run: |
+          mkdir -p /tmp/bestehender-stack/config && echo daten > /tmp/bestehender-stack/wichtig.txt
+          bash install.sh --dry-run --dir /tmp/bestehender-stack
+          test -f /tmp/bestehender-stack/wichtig.txt
+          test ! -e /tmp/bestehender-stack/docker-compose.yml
+
   matrix-dry-run:
     name: Dry-Run Test (${{ matrix.distro }})
     runs-on: ubuntu-latest
