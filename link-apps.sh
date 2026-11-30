@@ -87,6 +87,14 @@ report() {
     fi
 }
 
+# Text für JSON-Strings escapen (Backslash und Anführungszeichen), z. B. für Passwörter
+json_escape() {
+    local v="$1"
+    v="${v//\\/\\\\}"
+    v="${v//\"/\\\"}"
+    printf '%s' "$v"
+}
+
 # 1.0 WARTE BIS APIS BEREIT SIND
 wait_for_api() {
     local name="$1"
@@ -124,7 +132,7 @@ PROWLARR_KEY=""
 SONARR_KEY=""
 RADARR_KEY=""
 
-for i in {1..20}; do
+for _ in {1..20}; do
     PROWLARR_KEY=$(extract_xml_key "$CONFIG_DIR/prowlarr/config.xml")
     SONARR_KEY=$(extract_xml_key "$CONFIG_DIR/sonarr/config.xml")
     RADARR_KEY=$(extract_xml_key "$CONFIG_DIR/radarr/config.xml")
@@ -170,6 +178,16 @@ if ! docker ps &>/dev/null && command -v sudo &>/dev/null; then
     DOCKER_BIN="sudo docker"
 fi
 
+# Dienst neu starten – bevorzugt über das Compose-Projekt im Installationsordner,
+# damit nie ein gleichnamiger Container eines anderen Stacks getroffen wird.
+restart_service() {
+    local svc="$1"
+    if [ -f "$COMPOSE_FILE" ] && (cd "$INSTALL_DIR" && $DOCKER_BIN compose restart "$svc") >/dev/null 2>&1; then
+        return 0
+    fi
+    $DOCKER_BIN restart "$svc" >/dev/null 2>&1 || true
+}
+
 # 3.0 ROOT FOLDERS IN SONARR & RADARR ANLEGEN
 echo -e "\n${CYAN}▶ Richte Medien-Verzeichnisse (Root Folders) ein...${NC}"
 
@@ -199,7 +217,7 @@ fi
 
 # 3.5 NETZWERK-ERKENNUNG (GLUETUN VS. DOCKER-BRIDGE)
 USE_GLUETUN=false
-if grep -q "gluetun:" "$INSTALL_DIR/docker-compose.yml" 2>/dev/null; then
+if grep -qE '^[[:space:]]+gluetun:[[:space:]]*$' "$COMPOSE_FILE" 2>/dev/null; then
     USE_GLUETUN=true
 fi
 
@@ -286,7 +304,7 @@ echo -e "\n${CYAN}▶ Binde Downloader an Sonarr & Radarr an...${NC}"
 if [ "$DOWNLOADER_TYPE" = "nzbget" ]; then
     wait_for_api "NZBGet" "$PORT_NZBGET" "" || true
     NZBGET_CONF="$CONFIG_DIR/nzbget/nzbget.conf"
-    for i in {1..30}; do
+    for _ in {1..30}; do
         [ -f "$NZBGET_CONF" ] && break
         sleep 2
     done
@@ -300,15 +318,15 @@ if [ "$DOWNLOADER_TYPE" = "nzbget" ]; then
             -e 's|^Category1\.Name=Movies$|Category1.Name=movies|' \
             -e 's|^Category2\.Name=Series$|Category2.Name=tv|' \
             "$NZBGET_CONF"
-        $DOCKER_BIN restart nzbget >/dev/null 2>&1 || true
+        restart_service nzbget
         wait_for_api "NZBGet" "$PORT_NZBGET" "" || true
         echo -e "  ${GREEN}✓ NZBGet: TRaSH-Pfade (/data/usenet/complete & /data/usenet/incomplete) und Kategorien (movies, tv) gesetzt.${NC}"
     fi
 
-    NZBGET_USER=$(grep -E "^ControlUsername=" "$CONFIG_DIR/nzbget/nzbget.conf" 2>/dev/null | cut -d= -f2 || true)
-    NZBGET_PASS=$(grep -E "^ControlPassword=" "$CONFIG_DIR/nzbget/nzbget.conf" 2>/dev/null | cut -d= -f2 || true)
-    NZBGET_USER=${NZBGET_USER:-"nzbget"}
-    NZBGET_PASS=${NZBGET_PASS:-"tegbzn6789"}
+    NZBGET_USER=$(grep -E "^ControlUsername=" "$CONFIG_DIR/nzbget/nzbget.conf" 2>/dev/null | cut -d= -f2- || true)
+    NZBGET_PASS=$(grep -E "^ControlPassword=" "$CONFIG_DIR/nzbget/nzbget.conf" 2>/dev/null | cut -d= -f2- || true)
+    NZBGET_USER=$(json_escape "${NZBGET_USER:-nzbget}")
+    NZBGET_PASS=$(json_escape "${NZBGET_PASS:-tegbzn6789}")
 
     # Sonarr -> NZBGet (Kategorie: tv)
     EXISTING_SONARR_DC=$(curl -s -H "X-Api-Key: $SONARR_KEY" "http://localhost:${PORT_SONARR}/api/v3/downloadclient" 2>/dev/null || true)
@@ -377,7 +395,7 @@ EOF
 elif [ "$DOWNLOADER_TYPE" = "sabnzbd" ]; then
     wait_for_api "SABnzbd" "$PORT_SABNZBD" "" || true
     SAB_API_KEY=""
-    for i in {1..30}; do
+    for _ in {1..30}; do
         SAB_API_KEY=$(grep -E "^api_key" "$CONFIG_DIR/sabnzbd/sabnzbd.ini" 2>/dev/null | awk -F'=' '{gsub(/[ \t]/, "", $2); print $2}' || true)
         [ -n "$SAB_API_KEY" ] && break
         sleep 2
@@ -412,8 +430,9 @@ except Exception:
         fi
         SAB_WL=$(echo "${SAB_WL_CURRENT},${SAB_WL_ADD}" | tr ',' '\n' | tr -d ' ' | awk 'NF && !seen[tolower($0)]++' | paste -sd, -)
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=misc&keyword=host_whitelist&value=${SAB_WL}&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
-        curl -s "http://localhost:${PORT_SABNZBD}/api?mode=add_category&name=tv&dir=tv&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
-        curl -s "http://localhost:${PORT_SABNZBD}/api?mode=add_category&name=movies&dir=movies&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
+        # Kategorien anlegen bzw. Ordner setzen (SABnzbd kennt kein 'add_category' – nur set_config/categories)
+        curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=categories&keyword=tv&dir=tv&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
+        curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=categories&keyword=movies&dir=movies&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=misc&keyword=complete_dir&value=/data/usenet/complete&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=set_config&section=misc&keyword=download_dir&value=/data/usenet/incomplete&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
         curl -s "http://localhost:${PORT_SABNZBD}/api?mode=save_config&apikey=${SAB_API_KEY}" >/dev/null 2>&1 || true
@@ -489,7 +508,7 @@ fi
 echo -e "\n${CYAN}▶ Konfiguriere TRaSH-Guides Naming Schemes & DACH Custom Formats...${NC}"
 
 if command -v python3 &>/dev/null; then
-    python3 - "$SONARR_KEY" "$RADARR_KEY" "$PORT_SONARR" "$PORT_RADARR" << 'PYEOF'
+    if python3 - "$SONARR_KEY" "$RADARR_KEY" "$PORT_SONARR" "$PORT_RADARR" << 'PYEOF'
 import sys
 import json
 import urllib.request
@@ -497,6 +516,7 @@ import urllib.request
 sonarr_key, radarr_key, sonarr_port, radarr_port = (sys.argv[1:5] + ["", "", "8989", "7878"][len(sys.argv[1:5]):])
 
 GREEN, YELLOW, NC = "\033[0;32m", "\033[1;33m", "\033[0m"
+WARNINGS = 0
 
 
 def ok(msg):
@@ -504,6 +524,8 @@ def ok(msg):
 
 
 def warn(msg):
+    global WARNINGS
+    WARNINGS += 1
     print(f"  {YELLOW}⚠ {msg}{NC}")
 
 
@@ -648,7 +670,14 @@ if radarr_key:
         if api_request(f"{base}/api/v3/config/mediamanagement", method="PUT", data=mm, key=radarr_key) is not None:
             ok("Radarr: Propers & Repacks auf 'doNotPrefer' gesetzt (Bevorzugung über Custom Format 'Repack/Proper').")
     setup_app("Radarr", base, radarr_key)
+
+sys.exit(1 if WARNINGS else 0)
 PYEOF
+    then
+        :
+    else
+        FAILURES=$((FAILURES + 1))
+    fi
 else
     echo -e "  ${YELLOW}Hinweis: python3 nicht gefunden – überspringe erweiterte Custom Formats & Profile-Scoring.${NC}"
 fi
