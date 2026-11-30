@@ -16,6 +16,8 @@
 * **NZB-Datei:** Eine XML-Metadatei, die alle notwendigen Informationen (Dateinamen, Teile, Serverorte) enthält, die ein Downloader zum Abrufen und Zusammensetzen einer Datei benötigt.
 * **Downloader (SABnzbd / NZBGet):** Die Client-Software, die Dateien über verschlüsselte Verbindungen vom Usenet-Server lädt, repariert und entpackt.
 * **Direct Unpack:** Funktion in SABnzbd/NZBGet, bei der Archive bereits während des Herunterladens entpackt werden, um Zeit und Speicherplatz zu sparen.
+* **Takedown (DMCA / NTD):** Löschung einzelner Artikel auf Anfrage von Rechteinhabern – DMCA nach US-Recht, NTD (Notice and Takedown) in Europa. Fehlen danach zu viele Teile, kann ein Download nicht mehr repariert werden.
+* **Obfuscation (Verschleierung):** Upload mit zufälligen Dateinamen, damit Takedowns den Inhalt schwerer finden. Nur der Indexer kennt die Zuordnung zum echten Titel.
 * **Retention (Vorhaltezeit):** Die Zeitspanne, über die ein Provider hochgeladene Dateien auf seinen Servern vorhält. Gute Provider bieten 16+ Jahre Retention (6.000+ Tage).
 * **Binärdateien (Binaries):** Alle nicht-reinen Textdateien (Filme, Serien, Software, Archive).
 * **PAR2-Dateien (Parität):** Wiederherstellungsdaten, mit denen der Downloader beschädigte oder unvollständige Archive automatisch repariert.

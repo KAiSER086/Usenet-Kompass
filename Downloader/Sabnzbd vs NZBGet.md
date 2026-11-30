@@ -71,6 +71,9 @@ Ein häufiger Konfigurationsfehler lautet: *„Mein Provider erlaubt 50 Verbindu
   * Du betreibst ein extrem sparsames System mit **unter 2 GB RAM** (z. B. Raspberry Pi 3, 1-GB-VPS oder ein altes NAS).
   * Du suchst minimale RAM-Auslastung (< 60 MB im Leerlauf, < 250 MB unter Volllast) bei voller nativer C++-Effizienz – ohne auf Features wie Direct Unpack verzichten zu müssen.
 
+> [!NOTE]
+> **Wird NZBGet noch weiterentwickelt?** Ja. Nachdem der langjährige Entwickler (hugbug) die Arbeit am ursprünglichen Projekt beendet hatte, wird NZBGet unter [nzbget.com](https://nzbget.com/) ([GitHub: nzbgetcom/nzbget](https://github.com/nzbgetcom/nzbget)) fortgeführt – das Projekt knüpft nach eigener Aussage dort an, wo das Original aufgehört hat, und erhält regelmäßig neue Versionen (in unseren Benchmarks 26.3). Das LinuxServer-Image `lscr.io/linuxserver/nzbget` nutzt diese Version. Ältere Anleitungen, die NZBGet als „eingestellt“ bezeichnen, sind überholt.
+
 ---
 
 <details>
