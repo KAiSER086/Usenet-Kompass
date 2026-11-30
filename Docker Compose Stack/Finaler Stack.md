@@ -52,7 +52,7 @@ services:
       - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
       - WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES} # Deine WireGuard-IP
       - SERVER_COUNTRIES=${SERVER_COUNTRIES:-Netherlands}
-      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS:-192.168.178.0/24} # Erlaube Zugriff aus dem lokalen Heimnetz (bei Tailscale: 192.168.178.0/24,100.64.0.0/10)
+      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS:-192.168.178.0/24} # Ausgehend: Container hinter Gluetun dürfen Geräte im Heimnetz erreichen (Tailscale-Geräte: ,100.64.0.0/10 ergänzen)
       - TZ=${TZ:-Europe/Berlin}
       - PUID=${PUID:-1000} # Deine PUID
       - PGID=${PGID:-1000} # Deine PGID
@@ -183,6 +183,7 @@ services:
   seerr:
     image: ghcr.io/seerr-team/seerr:latest
     container_name: seerr
+    user: "${PUID:-1000}:${PGID:-1000}" # Seerr mit deinem Benutzer ausführen (Schreibrechte auf ./config/seerr)
     <<: *default-logging
     init: true
     environment:
@@ -321,6 +322,7 @@ services:
   seerr:
     image: ghcr.io/seerr-team/seerr:latest
     container_name: seerr
+    user: "${PUID:-1000}:${PGID:-1000}" # Seerr mit deinem Benutzer ausführen (Schreibrechte auf ./config/seerr)
     <<: *default-logging
     init: true
     environment:
@@ -392,8 +394,13 @@ Für ein Backup deiner **Konfiguration** (Einstellungen, API-Keys, Datenbanken, 
 docker compose stop
 
 # 2. Archiv aller Einstellungen und Datenbanken erstellen
-#    (sudo, da einige Dateien in config/ den Containern gehören)
-sudo tar -czf usenet-kompass-backup-$(date +%F).tar.gz config/ .env docker-compose.yml
+#    (sudo, da einige Dateien in config/ den Containern gehören).
+#    Jellyfins Cache und temporäre Transkodier-Dateien werden ausgelassen – sie entstehen neu
+#    und können sonst viele Gigabyte groß werden.
+sudo tar -czf usenet-kompass-backup-$(date +%F).tar.gz \
+  --exclude='config/jellyfin/cache' \
+  --exclude='config/jellyfin/data/transcodes' \
+  config/ .env docker-compose.yml
 
 # 3. Stack wieder starten
 docker compose start
