@@ -626,15 +626,18 @@ if sonarr_key:
     base = f"http://localhost:{sonarr_port}"
     naming = api_request(f"{base}/api/v3/config/naming", key=sonarr_key)
     if isinstance(naming, dict) and "renameEpisodes" in naming:
-        ep = "[{Custom Formats }{Quality Full}]{[MediaInfo VideoDynamicRangeType]}[{MediaInfo VideoBitDepth}bit]{[MediaInfo VideoCodec]}[{MediaInfo AudioCodec} { MediaInfo AudioChannels}]{-Release Group}"
+        # TRaSH-Guides Naming (Jellyfin-Variante), Stand November 2026
+        series = "{Series CleanTitleWithoutYear} {(Series Year)}"
+        ep = "{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}"
+        anime_ep = "{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}"
         naming.update({
             "renameEpisodes": True,
             "replaceIllegalCharacters": True,
-            "standardEpisodeFormat": "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} " + ep,
-            "dailyEpisodeFormat": "{Series TitleYear} - {Air-Date} - {Episode CleanTitle} " + ep,
-            "animeEpisodeFormat": "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} " + ep,
-            # Jellyfin erkennt nur [tvdbid-...] im Ordnernamen
-            "seriesFolderFormat": "{Series TitleYear} [tvdbid-{TvdbId}]",
+            "standardEpisodeFormat": series + " - S{season:00}E{episode:00} - {Episode CleanTitle:90} " + ep,
+            "dailyEpisodeFormat": series + " - {Air-Date} - {Episode CleanTitle:90} " + ep,
+            "animeEpisodeFormat": series + " - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle:90} " + anime_ep,
+            # Jellyfin erkennt nur [tvdbid-...] im Ordnernamen (IMDb-IDs werden für Serien nicht unterstützt)
+            "seriesFolderFormat": series + " [tvdbid-{TvdbId}]",
             "seasonFolderFormat": "Season {season:00}",
         })
         if api_request(f"{base}/api/v3/config/naming", method="PUT", data=naming, key=sonarr_key) is not None:
@@ -656,7 +659,8 @@ if radarr_key:
         naming.update({
             "renameMovies": True,
             "replaceIllegalCharacters": True,
-            "standardMovieFormat": "{Movie CleanTitle} {(Release Year)} [imdbid-{ImdbId}] - {[Custom Formats]}{[Quality Full]}{[MediaInfo 3D]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}",
+            # TRaSH-Guides Naming (Jellyfin-Variante, inkl. Edition), Stand November 2026
+            "standardMovieFormat": "{Movie CleanTitle} {(Release Year)} [imdbid-{ImdbId}] - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
             # Jellyfin erkennt nur [imdbid-...] im Ordnernamen
             "movieFolderFormat": "{Movie CleanTitle} ({Release Year}) [imdbid-{ImdbId}]",
         })

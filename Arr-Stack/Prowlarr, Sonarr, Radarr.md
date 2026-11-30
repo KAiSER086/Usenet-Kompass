@@ -12,23 +12,67 @@ Die **"Arr"-Apps** (Prowlarr, Radarr, Sonarr etc.) bilden das automatische Kontr
 
 ## 6.2 Docker-Konfiguration & TRaSH-Volume-Struktur
 
-Füge die folgenden Dienste zu deiner bestehenden `docker-compose.yml`-Datei hinzu:
+Füge die folgenden Dienste unter `services:` zu deiner bestehenden `docker-compose.yml` hinzu. Die Blöcke zeigen die **Standard-Variante ohne VPN**:
 
 ```yaml
-services:
-  gluetun:
-    # ... Deine bestehende Gluetun-Konfiguration
-    # Hier stehen deine gemappten Ports (8080, 6789, 7878, 8989, 9696)
-    
-  sabnzbd: # oder nzbget
-    # ... Deine bestehende Downloader-Konfiguration
-    
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
     environment:
       - PUID=${PUID:-1000} # aus der .env (id -u)
       - PGID=${PGID:-1000} # aus der .env (id -g)
+      - TZ=${TZ:-Europe/Berlin}
+    volumes:
+      - ${CONFIG_DIR:-./config}/prowlarr:/config
+    ports:
+      - "${PORT_PROWLARR:-9696}:9696"
+    restart: unless-stopped
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      - PUID=${PUID:-1000} # aus der .env (id -u)
+      - PGID=${PGID:-1000} # aus der .env (id -g)
+      - TZ=${TZ:-Europe/Berlin}
+    volumes:
+      - ${CONFIG_DIR:-./config}/sonarr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - "${PORT_SONARR:-8989}:8989"
+    depends_on:
+      - sabnzbd # oder nzbget
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    environment:
+      - PUID=${PUID:-1000} # aus der .env (id -u)
+      - PGID=${PGID:-1000} # aus der .env (id -g)
+      - TZ=${TZ:-Europe/Berlin}
+    volumes:
+      - ${CONFIG_DIR:-./config}/radarr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - "${PORT_RADARR:-7878}:7878"
+    depends_on:
+      - sabnzbd # oder nzbget
+    restart: unless-stopped
+```
+
+<details>
+<summary><b>Mit VPN (Gluetun): So sehen die Blöcke aus</b></summary>
+
+Hinter Gluetun entfallen die `ports:`-Abschnitte (Gluetun veröffentlicht die Ports 9696, 8989 und 7878, siehe [Kapitel 4.2](../Docker%20Compose%20Stack/VPNs.md#gluetun-mit-wireguard-einrichten)). Stattdessen hängen alle Dienste am Netzwerk-Stack von Gluetun und warten, bis der Tunnel steht:
+
+```yaml
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
       - TZ=${TZ:-Europe/Berlin}
     volumes:
       - ${CONFIG_DIR:-./config}/prowlarr:/config
@@ -42,8 +86,8 @@ services:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
     environment:
-      - PUID=${PUID:-1000} # aus der .env (id -u)
-      - PGID=${PGID:-1000} # aus der .env (id -g)
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
       - TZ=${TZ:-Europe/Berlin}
     volumes:
       - ${CONFIG_DIR:-./config}/sonarr:/config
@@ -60,8 +104,8 @@ services:
     image: lscr.io/linuxserver/radarr:latest
     container_name: radarr
     environment:
-      - PUID=${PUID:-1000} # aus der .env (id -u)
-      - PGID=${PGID:-1000} # aus der .env (id -g)
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
       - TZ=${TZ:-Europe/Berlin}
     volumes:
       - ${CONFIG_DIR:-./config}/radarr:/config
@@ -74,6 +118,10 @@ services:
         condition: service_started
     restart: unless-stopped
 ```
+</details>
+
+> [!TIP]
+> Die vollständigen, fertig zusammengesetzten Dateien für beide Varianten findest du in [Kapitel 8.0](../Docker%20Compose%20Stack/Finaler%20Stack.md) und als `docker-compose.novpn.example.yml` bzw. `docker-compose.example.yml` im Repository.
 
 ---
 
@@ -157,7 +205,7 @@ Prowlarr fungiert als Schaltzentrale für alle Suchanfragen.
 
 In Prowlarr definieren die **Sync Categories**, welche Kategorien eines Indexers an Sonarr und Radarr weitergereicht werden. Das funktioniert wie eine globale Erlaubnisliste (Whitelist):
 
-* **Treasure-Maps (TM):** Trennt deutsche und internationale Releases. Deutsche Filme liegen unter **`2100`** (`Movies - DE`), deutsche Serien unter **`5100`** (`TV - DE`). *(Hinweis: Ältere Foren-Posts nennen noch veraltete 6-stellige IDs wie `102100` – die offizielle TM-API nutzt heute `2100` und `5100`).*
+* **Treasure-Maps (TM):** Trennt deutsche und internationale Releases. Deutsche Filme liegen in der TM-Kategorie **`2100`** (`Movies - DE`), deutsche Serien in **`5100`** (`TV - DE`). Weil das keine Standard-Newznab-Kategorien sind, kann Prowlarr indexereigene Kategorien in den Bereich ab `100000` verschieben – sie erscheinen dann als **`102100`** bzw. **`105100`**. Welche Form dein Prowlarr anzeigt, siehst du in den Kategorien des Indexers (Prowlarr: *Indexers > Treasure-Maps > Kategorien*). Trage im Zweifel beide ein – `link-apps.sh` tut genau das.
 * **Videothek.io:** Da hier ausschließlich deutschsprachige Medien gelistet sind, setzt der Indexer standardkonform auf das Newznab-Schema ohne Custom-Präfixe:
   * **Filme (`2000`):** Einschließlich `2030` (SD), `2040` (HD), `2045` (UHD), `2050` (BluRay), `2070` (DVD), `2080` (WEB-DL) und `2090` (x265).
   * **Serien (`5000`):** Einschließlich `5010` (WEB-DL), `5030` (SD), `5040` (HD), `5045` (UHD), `5070` (Anime), `5080` (Dokumentationen) und `5090` (x265).
@@ -171,8 +219,8 @@ In Prowlarr definieren die **Sync Categories**, welche Kategorien eines Indexers
    * **Sonarr/Radarr Server:** `http://127.0.0.1:8989` (Sonarr) bzw. `http://127.0.0.1:7878` (Radarr)
    * **API Key:** Aus der jeweiligen App unter *Settings > General > Security* kopieren.
 3. **Sync Categories anpassen:**
-   * **Für Radarr:** Wähle neben den Standard-Filmkategorien (`2000`, `2040`, `2045`, `2090` etc.) auch explizit **`2100`** (für Treasure-Maps DE) aus.
-   * **Für Sonarr:** Wähle neben den Standard-Serienkategorien (`5000`, `5040`, `5045`, `5090` etc.) auch explizit **`5100`** (für Treasure-Maps DE) sowie `5070` (Anime) und `5080` (Dokumentationen) aus.
+   * **Für Radarr:** Wähle neben den Standard-Filmkategorien (`2000`, `2040`, `2045`, `2090` etc.) auch explizit **`2100`** bzw. **`102100`** (für Treasure-Maps DE) aus.
+   * **Für Sonarr:** Wähle neben den Standard-Serienkategorien (`5000`, `5040`, `5045`, `5090` etc.) auch explizit **`5100`** bzw. **`105100`** (für Treasure-Maps DE) sowie `5070` (Anime) und `5080` (Dokumentationen) aus.
 4. **Speichern:** Prowlarr synchronisiert nun alle Indexer mitsamt der korrekten DACH-Kategorien.  
    *(Tipp: Wenn du unser Skript `link-apps.sh` nutzt, hinterlegt das Skript diese Whitelist automatisch für alle Standard- und DACH-IDs – egal welche Indexer du später hinzufügst).*
 
@@ -238,12 +286,12 @@ Aktiviere unter **Settings > Media Management**:
 * **Rename Episodes / Rename Movies:** Auf `Yes` (Aktiviert) setzen.
 * **Propers and Repacks:** Auf **`Do Not Prefer`** setzen *(Begründung: Repacks und Propers steuern wir gezielter über das Custom Format `Repack/Proper` – siehe [6.4](#64-deutsche-sprachprofile--custom-formats-trash-guides-scoring). Ohne dieses Custom Format werden korrigierte Releases nicht mehr bevorzugt!)*.
 
-**Empfohlene TRaSH-Benennungsformate hinterlegen:**
+**Empfohlene TRaSH-Benennungsformate hinterlegen** (Jellyfin-Varianten, Stand: November 2026 – Quelle: [TRaSH Radarr](https://trash-guides.info/Radarr/Radarr-recommended-naming-scheme/) / [TRaSH Sonarr](https://trash-guides.info/Sonarr/Sonarr-recommended-naming-scheme/)):
 
 * **Radarr (Filme):**
   * **Standard Movie Format:**
     ```text
-    {Movie CleanTitle} {(Release Year)} [imdbid-{ImdbId}] - {[Custom Formats]}{[Quality Full]}{[MediaInfo 3D]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}
+    {Movie CleanTitle} {(Release Year)} [imdbid-{ImdbId}] - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}
     ```
   * **Movie Folder Format:**
     ```text
@@ -253,24 +301,27 @@ Aktiviere unter **Settings > Media Management**:
 * **Sonarr (Serien):**
   * **Standard Episode Format:**
     ```text
-    {Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Custom Formats }{Quality Full}]{[MediaInfo VideoDynamicRangeType]}[{MediaInfo VideoBitDepth}bit]{[MediaInfo VideoCodec]}[{MediaInfo AudioCodec} { MediaInfo AudioChannels}]{-Release Group}
+    {Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}
     ```
+  * **Daily Episode Format** (Talkshows, Nachrichten): wie oben, nur `- {Air-Date} -` statt `- S{season:00}E{episode:00} -`.
   * **Series Folder Format:**
     ```text
-    {Series TitleYear} [tvdbid-{TvdbId}]
+    {Series CleanTitleWithoutYear} {(Series Year)} [tvdbid-{TvdbId}]
     ```
   * **Season Folder Format:**
     ```text
     Season {season:00}
     ```
 
-* **Ergebnis:**
-  Dateien heißen danach z. B. strukturiert:
-  `Dune Part Two (2024) [imdbid-tt15239678] - [German DL][Bluray-1080p][HDR][DTS-HD MA 5.1][x264]-GROUP.mkv`.
-  Damit wissen Jellyfin, Sonarr und Radarr zu jedem Zeitpunkt exakt, um welche Qualität, Edition und Tonspuren es sich handelt.
+* **Ergebnis** (so erzeugt von Sonarr/Radarr mit den Formaten oben):
+  * Film: `Dune Part Two (2024) [imdbid-tt15239678] - [German DL German][Bluray-2160p][DTS-HD MA 5.1][HDR10][x265]-GROUP.mkv`
+  * Film mit Edition: `The Lord of the Rings The Fellowship of the Ring (2001) [imdbid-tt0120737] - {Extended Edition} [German DL German][Bluray-1080p][DTS-HD MA 6.1][x264]-GROUP.mkv`
+  * Serienfolge: `The Bear (2022) - S03E01 - Tomorrow [German DL German][WEBDL-1080p][EAC3 5.1][h264]-GROUP.mkv`
+
+  *(`German DL German`: Ein Dual-Language-Release erfüllt beide Custom Formats – die deutsche Tonspur zählt auch für `German`.)* Damit wissen Jellyfin, Sonarr und Radarr zu jedem Zeitpunkt, um welche Qualität, Edition und Tonspuren es sich handelt – auch nach einem Re-Scan oder einer Datenbank-Wiederherstellung.
 
 > [!NOTE]
-> **Warum `imdbid-` und `tvdbid-`?** Jellyfin erkennt Provider-IDs im Ordnernamen nur in der Schreibweise `[imdbid-tt…]` bzw. `[tvdbid-…]`. Die Plex-/Emby-Varianten `{imdb-…}` oder `[tvdb-…]` werden ignoriert, wodurch Jellyfin Titel wieder per Namenssuche zuordnen muss.
+> **Warum `imdbid-` und `tvdbid-`?** Jellyfin erkennt Provider-IDs im Ordnernamen in der Schreibweise `[imdbid-tt…]` bzw. `[tmdbid-…]` (Filme) und `[tvdbid-…]` (Serien – IMDb-IDs unterstützt Jellyfin für Serien nicht). Die Plex-Schreibweise `{imdb-…}` wird ignoriert, wodurch Jellyfin Titel wieder per Namenssuche zuordnen muss. `link-apps.sh` setzt genau diese Formate automatisch.
 
 ---
 
@@ -286,29 +337,35 @@ Die moderne Lösung sind **Custom Formats (CF)** mit punktebasierter Bewertung (
 
 ### Das empfohlene DACH-Scoring-Modell
 
-Jedes gefundene Release wird von Sonarr/Radarr anhand seiner Metadaten und Release-Titel analysiert. Treffen Kriterien zu, werden Punkte addiert:
+Jedes gefundene Release wird von Sonarr/Radarr anhand seiner Metadaten und Release-Titel analysiert. Treffen Kriterien zu, werden Punkte addiert. Der Usenet-Kompass nutzt ein **bewusst einfaches Modell**, das `link-apps.sh` automatisch einrichtet:
 
-| Custom Format | Empfohlener Score | Zweck & Erklärung |
+| Custom Format | Score | Zweck & Erklärung |
 | :--- | :---: | :--- |
-| **`German DL` (Dual Language)** | **`+1500`** | **Höchste Priorität:** Enthält deutsche Synchronisation UND englischen Originalton. Ermöglicht freie Sprachwahl im Player. |
-| **`German` (Single Audio)** | **`+1000`** | **Solider Standard:** Reine deutsche Tonspur ohne Originalton. |
-| **`German Forced` (Untertitel)** | **`+200`** | Bonus für erzwungene deutsche Untertitel bei fremdsprachigen Passagen (z. B. Klingonisch, Dothraki, Elbisch). |
+| **`German DL` (Dual Language)** | **`+1500`** | **Höchste Priorität:** Enthält deutsche Synchronisation UND Originalton. Ermöglicht freie Sprachwahl im Player. |
+| **`German`** | **`+1000`** | **Solider Standard:** Release mit deutscher Tonspur. Da ein `German DL`-Release auch eine deutsche Tonspur hat, erfüllt es beide Formate (zusammen `+2500`) und liegt damit immer vorne. |
 | **`Repack/Proper`** | **`+5`** | Bevorzugt korrigierte Releases (`REPACK`, `PROPER`, `RERIP`) gegenüber dem fehlerhaften Original – nötig, weil *Propers and Repacks* auf `Do Not Prefer` steht. |
-| **Lossless Audio (DTS-HD / TrueHD / Atmos)** | **`+100`** | Bonus für hochwertige unkomprimierte Tonspuren bei Heimkino-Nutzung. |
-| **x264 / AVC (für 1080p SDR)** | **`+50`** | Bevorzugt maximale Kompatibilität ohne Transkodierungsbedarf auf älteren Abspielgeräten. |
-| **CAM / Telesync / Line-Dubbed** | **`-10000`** | **Ausschluss:** Schließt minderwertige Kinomitschnitte und Vorabveröffentlichungen garantiert aus. |
+| **German Unwanted** *(optional, manuell)*: `Line/Mic Dubbed` *(nur Radarr)*, `LQ`, `LQ (Release Title)`, `German LQ`, `German LQ (release title)`, `German Microsized` | **`-35000`** | **Ausschluss:** Kinoton-Mitschnitte, bekannte Low-Quality-Gruppen und stark überkomprimierte Releases werden nie geladen. So empfiehlt es auch der TRaSH-Guide für deutsche Profile. |
+
+> [!NOTE]
+> **Kinomitschnitte (CAM, Telesync, Telecine):** Das sind in Sonarr/Radarr **Qualitätsstufen**, keine Custom Formats. Sie werden ausgeschlossen, indem sie im Qualitätsprofil (*Settings > Profiles > Qualities*) **nicht angehakt** sind – in den Standardprofilen wie `HD-1080p` ist das bereits der Fall.
+
+> [!TIP]
+> **Das vollständige TRaSH-Modell:** Wer feiner steuern möchte (bevorzugte deutsche Release-Gruppen in Tiers, Streaming-Dienste, HDR-Formate, Auflösungs-Booster), findet in den deutschen TRaSH-Guides ein umfangreiches Profil mit eigener Punkteskala (dort z. B. `German DL` `11000`, `German` `10000`): [TRaSH: Radarr-Profile (German)](https://trash-guides.info/Radarr/radarr-setup-quality-profiles-german-en/) · [TRaSH: Sonarr-Profile (German)](https://trash-guides.info/Sonarr/sonarr-setup-quality-profiles-german-en/). Beide Modelle funktionieren – mische nur nicht die Punkteskalen, sonst stimmen Schwellenwerte wie *Minimum Custom Format Score* nicht mehr.
 
 ---
 
 ### Custom Formats in Sonarr & Radarr einbinden (Schritt für Schritt)
 
+> [!TIP]
+> `German DL`, `German` und `Repack/Proper` samt Scores legt `link-apps.sh` automatisch an. Manuell nötig ist nur der optionale Block **German Unwanted** – oder alles, wenn du ohne das Skript arbeitest.
+
 #### 1. Custom Formats importieren
 1. Öffne in Sonarr bzw. Radarr **Settings > Custom Formats**.
 2. Klicke auf das **Plus (+)** und wähle **Import**.
-3. Kopiere die offiziellen JSON-Definitionen aus den TRaSH Guides:
-   * **Radarr:** [TRaSH Guides Radarr Custom Formats](https://trash-guides.info/Radarr/Radarr-collection-of-custom-formats/#german)
-   * **Sonarr:** [TRaSH Guides Sonarr Custom Formats](https://trash-guides.info/Sonarr/sonarr-collection-of-custom-formats/#german)
-4. Füge mindestens die Formate **`German DL`**, **`German`**, **`German Forced`** und **`Repack/Proper`** hinzu und speichere sie ab.
+3. Kopiere die offiziellen JSON-Definitionen aus den TRaSH Guides (Abschnitt *German* bzw. *Unwanted* der Sammlungen):
+   * **Radarr:** [TRaSH Guides Radarr Custom Formats](https://trash-guides.info/Radarr/Radarr-collection-of-custom-formats/)
+   * **Sonarr:** [TRaSH Guides Sonarr Custom Formats](https://trash-guides.info/Sonarr/sonarr-collection-of-custom-formats/)
+4. Füge die Formate **`German DL`**, **`German`** und **`Repack/Proper`** hinzu, optional zusätzlich die **German-Unwanted**-Formate aus der Tabelle oben, und speichere sie ab.
 
 > [!WARNING]
 > **Eigene `German DL`-Regeln:** Ein einfacher Filter wie `German.*DL` trifft auch auf rein deutsche Releases zu, weil `WEB-DL` ebenfalls „DL“ enthält (z. B. `Film.German.1080p.WEB-DL`). Nutze die TRaSH-Definitionen oder schließe `WEB-DL`/`WEB.DL` aus – `link-apps.sh` tut das automatisch.
@@ -319,8 +376,8 @@ Jedes gefundene Release wird von Sonarr/Radarr anhand seiner Metadaten und Relea
 3. Trage die Punktzahlen gemäß der Tabelle oben ein:
    * `German DL` -> `1500`
    * `German` -> `1000`
-   * `German Forced` -> `200`
    * `Repack/Proper` -> `5`
+   * German Unwanted (falls importiert) -> jeweils `-35000`
 4. **Sprache des Profils (nur Radarr):** Setze **Language** auf **`Any`**. Steht hier `English` oder `Original`, lehnt Radarr deutsche Releases englischsprachiger Filme als falsche Sprache ab – die Sprachauswahl übernehmen die Custom Formats. *(Sonarr v4 hat keine Profilsprache mehr.)*
 5. **Upgrades & Schwellenwert einstellen:**
    * **Upgrades Allowed:** Haken setzen.

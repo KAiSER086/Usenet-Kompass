@@ -18,7 +18,7 @@ Der Usenet-Provider ist der grundlegende Baustein deines Setups. Er gewährt dir
 
 ### Bekannte Provider & Deals
 
-Bekannte Premium-Anbieter mit eigenem Backbone und maximaler Vorhaltezeit sind beispielsweise **Eweka** (sehr beliebt in Europa mit herausragender Retention) oder **NewsgroupDirect** (ideal auch für günstige Block-Accounts).
+Bekannte Anbieter sind beispielsweise **Eweka** (Omicron-Backbone, sehr beliebt in Europa mit herausragender Retention) oder **NewsgroupDirect** (ideal auch für günstige Block-Accounts, eng mit dem UsenetExpress-Netzwerk verbunden). Wichtig ist vor allem, dass Haupt-Provider und Block-Account auf **unterschiedlichen Backbones** laufen – sonst fehlen beim Backup dieselben Teile wie beim Hauptanbieter. Welcher Anbieter zu welchem Backbone gehört, ändert sich gelegentlich; aktuelle Übersichten findest du in den unten verlinkten Quellen.
 
 * Auf Reddit unter [r/usenet](https://www.reddit.com/r/usenet/) findest du eine [Übersicht aktueller Providerdeals](https://www.reddit.com/r/usenet/wiki/providerdeals/).
 * Auch [rexum.space](https://rexum.space/p/usenet-provider-deals/) bietet eine regelmäßig gepflegte Liste empfehlenswerter Aktionen.
@@ -38,9 +38,6 @@ Ein Indexer ist die Suchmaschine für das Usenet. Da moderne Uploads verschlüss
 ---
 
 ### Empfehlenswerte Indexer
-
-> [!NOTE]
-> **Stand: November 2026.** Registrierungsstatus, Preise und Namen von Indexern ändern sich häufig – prüfe die Angaben vor der Anmeldung auf der jeweiligen Seite.
 
 > [!NOTE]
 > **Stand: November 2026.** Registrierungsstatus, Preise und Namen von Indexern ändern sich häufig – prüfe die Angaben vor der Anmeldung auf der jeweiligen Seite.

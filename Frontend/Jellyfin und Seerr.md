@@ -158,6 +158,8 @@ Navigiere in Seerr zu **Einstellungen > Dienste** und füge deine Server hinzu:
   * **Hostname / IP:** **`radarr`** *(ohne VPN)* bzw. **`gluetun`** *(mit VPN)* – oder deine Server-IP
   * **Port:** **`7878`**
   * **API Key:** Aus Radarr unter *Einstellungen > Allgemein > Sicherheit*.
+  * Klicke jetzt auf **„Verbindung testen“** – erst danach lassen sich die folgenden Auswahlfelder befüllen.
+  * **Qualitätsprofil** *(Pflichtfeld)*: z. B. `HD-1080p` bzw. das Profil, das du in [Kapitel 6.4](../Arr-Stack/Prowlarr%2C%20Sonarr%2C%20Radarr.md#64-deutsche-sprachprofile--custom-formats-trash-guides-scoring) mit den deutschen Custom Formats versehen hast.
   * **Stammordner:** `/data/media/movies`
 
 * **Sonarr (Serien):**
@@ -166,10 +168,12 @@ Navigiere in Seerr zu **Einstellungen > Dienste** und füge deine Server hinzu:
   * **Hostname / IP:** **`sonarr`** *(ohne VPN)* bzw. **`gluetun`** *(mit VPN)* – oder deine Server-IP
   * **Port:** **`8989`**
   * **API Key:** Aus Sonarr unter *Einstellungen > Allgemein > Sicherheit*.
+  * Klicke jetzt auf **„Verbindung testen“** – erst danach lassen sich die folgenden Auswahlfelder befüllen.
+  * **Qualitätsprofil** *(Pflichtfeld)*: z. B. `HD-1080p` bzw. das Profil, das du in [Kapitel 6.4](../Arr-Stack/Prowlarr%2C%20Sonarr%2C%20Radarr.md#64-deutsche-sprachprofile--custom-formats-trash-guides-scoring) mit den deutschen Custom Formats versehen hast.
   * **Stammordner:** `/data/media/tv`
 
 #### Schritt 3: Fertigstellen
-Klicke bei beiden Servern auf **„Verbindung testen“** und anschließend auf **„Speichern“**. Nun ist dein automatisierter Medien-Workflow komplett einsatzbereit!
+Sind Qualitätsprofil und Stammordner bei beiden Servern gewählt, klicke jeweils auf **„Speichern“**. Nun ist dein automatisierter Medien-Workflow komplett einsatzbereit!
 
 ---
 

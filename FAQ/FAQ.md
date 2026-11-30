@@ -75,7 +75,7 @@ Dieses Kapitel behandelt die häufigsten Stolpersteine und Fehlermeldungen bei d
 * Danach SABnzbd neu starten: `docker compose restart sabnzbd`.
 
 > [!CAUTION]
-> Setze **nicht** `inet_exposure = 5`. Damit wird die vollständige Weboberfläche für alle nicht-lokalen Adressen freigegeben – inklusive aller Einstellungen und Zugangsdaten deines Providers. Lege in jedem Fall unter **Einstellungen > Allgemein** einen Benutzernamen und ein Passwort fest.
+> Stelle den **externen Internetzugang** (*Einstellungen > Allgemein*, in der `sabnzbd.ini` `inet_exposure`) nicht auf „Volle Weboberfläche“ (Stufe 4 bzw. 5), nur um Tailscale freizuschalten. Damit wird die komplette Oberfläche – inklusive aller Einstellungen und Zugangsdaten deines Providers – für alle Nicht-lokalen Adressen freigegeben und ist nur durch Benutzername und Passwort geschützt (bei Stufe 5 sogar nur für externe Zugriffe). `local_ranges` ist der gezieltere Weg. Lege in jedem Fall unter **Einstellungen > Allgemein** einen Benutzernamen und ein Passwort fest.
 
 ---
 
