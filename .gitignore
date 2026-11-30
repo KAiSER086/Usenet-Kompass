@@ -10,3 +10,6 @@ data/
 .DS_Store
 
 
+
+# Backups der Installer-Konfiguration (enthalten Secrets)
+*.bak-*

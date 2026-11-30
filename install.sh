@@ -52,7 +52,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --downloader)
             CLI_DOWNLOADER="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --vpn=?*)
             CLI_VPN="${1#*=}"
@@ -60,7 +60,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --vpn)
             CLI_VPN="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --vpn-provider=?*)
             CLI_VPN_PROVIDER="${1#*=}"
@@ -68,7 +68,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --vpn-provider)
             CLI_VPN_PROVIDER="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --wireguard-key=?*)
             CLI_WG_KEY="${1#*=}"
@@ -76,7 +76,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --wireguard-key)
             CLI_WG_KEY="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --wireguard-ip=?*)
             CLI_WG_IP="${1#*=}"
@@ -84,7 +84,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --wireguard-ip)
             CLI_WG_IP="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --wireguard-endpoint=?*)
             CLI_WG_ENDPOINT="${1#*=}"
@@ -92,7 +92,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --wireguard-endpoint)
             CLI_WG_ENDPOINT="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --wireguard-public-key=?*)
             CLI_WG_PUBKEY="${1#*=}"
@@ -100,7 +100,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --wireguard-public-key)
             CLI_WG_PUBKEY="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --openvpn-user=?*)
             CLI_OVPN_USER="${1#*=}"
@@ -108,7 +108,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --openvpn-user)
             CLI_OVPN_USER="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --openvpn-pass=?*)
             CLI_OVPN_PASS="${1#*=}"
@@ -116,7 +116,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --openvpn-pass)
             CLI_OVPN_PASS="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --vpn-countries=?*)
             CLI_VPN_COUNTRIES="${1#*=}"
@@ -124,7 +124,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --vpn-countries)
             CLI_VPN_COUNTRIES="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --subnet=?*)
             CLI_SUBNET="${1#*=}"
@@ -132,7 +132,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --subnet)
             CLI_SUBNET="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --tailscale=?*)
             val="${1#*=}"
@@ -150,7 +150,7 @@ while [ "$#" -gt 0 ]; do
                 else
                     CLI_TAILSCALE=true
                 fi
-                shift 2
+                shift $(( $# > 1 ? 2 : 1 ))
             else
                 CLI_TAILSCALE=true
                 shift
@@ -166,7 +166,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --dir)
             CLI_DIR="${2:-}"
-            shift 2
+            shift $(( $# > 1 ? 2 : 1 ))
             ;;
         --skip-start)
             CLI_SKIP_START=true
@@ -205,6 +205,7 @@ while [ "$#" -gt 0 ]; do
             exit 0
             ;;
         *)
+            echo -e "\033[1;33mWarnung: Unbekannte Option '$1' wird ignoriert (siehe --help).\033[0m" >&2
             shift
             ;;
     esac
@@ -457,18 +458,16 @@ if [ "$CURRENT_UID" -eq 0 ]; then
 fi
 echo -e "${GREEN}✓ Verwende System-Kennungen: PUID=${CURRENT_UID}, PGID=${CURRENT_GID}${NC}"
 
-# Server-IP für die spätere Anzeige ermitteln
-# Server-IP für die spätere Anzeige ermitteln (auch ohne hostname-Paket robust)
+# Server-IP für die spätere Anzeige ermitteln (auch ohne hostname-Paket robust).
+# Bevorzugt die Quell-IP der Default-Route – 'hostname -I' kann zuerst Docker-/Tailscale-IPs liefern.
 SERVER_IP=""
-if command -v hostname &>/dev/null; then
-    SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
-fi
-if [ -z "$SERVER_IP" ] && command -v ip &>/dev/null; then
-    SERVER_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{print $7}' || true)
+if command -v ip &>/dev/null; then
+    SERVER_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}' || true)
     [ -z "$SERVER_IP" ] && SERVER_IP=$(ip -4 addr show scope global 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)
 fi
 if [ -z "$SERVER_IP" ] && command -v hostname &>/dev/null; then
-    SERVER_IP=$(hostname -i 2>/dev/null | awk '{print $1}' || true)
+    SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+    [ -z "$SERVER_IP" ] && SERVER_IP=$(hostname -i 2>/dev/null | awk '{print $1}' || true)
 fi
 [ -z "$SERVER_IP" ] && SERVER_IP="localhost" 
 
@@ -791,10 +790,17 @@ TARGET_USER="${SUDO_USER:-${USER:-root}}"
 TARGET_HOME=$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6 || true)
 TARGET_HOME=${TARGET_HOME:-${HOME:-/root}}
 
-IS_TEMP_DRY_RUN_DIR=false
+DRY_RUN_DIR=""
 if [ "$DRY_RUN" = true ]; then
-    DEFAULT_INSTALL_DIR=$(mktemp -d -t usenet-kompass-dryrun-XXXXXX 2>/dev/null || echo "/tmp/usenet-kompass-dryrun")
-    IS_TEMP_DRY_RUN_DIR=true
+    # Testmodus schreibt IMMER in einen eigenen Temp-Ordner und räumt ihn am Ende weg.
+    # Ein per --dir angegebener (evtl. produktiver) Ordner wird weder beschrieben noch gelöscht.
+    DRY_RUN_DIR=$(mktemp -d -t usenet-kompass-dryrun-XXXXXX)
+    trap 'rm -rf "$DRY_RUN_DIR"' EXIT
+    DEFAULT_INSTALL_DIR="$DRY_RUN_DIR"
+    if [ -n "$CLI_DIR" ]; then
+        echo -e "${YELLOW}[DRY-RUN] '--dir $CLI_DIR' wird im Testmodus ignoriert – es wird nur in einen temporären Ordner geschrieben.${NC}"
+        CLI_DIR=""
+    fi
 elif [ -f "$ORIGINAL_DIR/docker-compose.example.yml" ] || [ "$(basename "$ORIGINAL_DIR")" = "Usenet-Kompass" ]; then
     DEFAULT_INSTALL_DIR="$ORIGINAL_DIR"
 else
@@ -809,7 +815,7 @@ echo -e "  In welchem Ordner soll dein Usenet-Stack eingerichtet werden?"
 echo -e "  Standard-Pfad: ${BOLD}${DEFAULT_INSTALL_DIR}${NC}"
 if [ -n "$CLI_DIR" ]; then
     USER_DIR_INPUT="$CLI_DIR"
-elif [ "$NON_INTERACTIVE" = true ]; then
+elif [ "$NON_INTERACTIVE" = true ] || [ "$DRY_RUN" = true ]; then
     USER_DIR_INPUT="$DEFAULT_INSTALL_DIR"
 else
     read_input -p "Pfad übernehmen (Enter) oder individuellen Pfad eingeben: " USER_DIR_INPUT
@@ -818,8 +824,13 @@ INSTALL_DIR="${USER_DIR_INPUT:-$DEFAULT_INSTALL_DIR}"
 # Tilde (~) im Pfad expandieren falls vom Nutzer eingegeben
 INSTALL_DIR="${INSTALL_DIR/#\~/$TARGET_HOME}"
 
-# Verzeichnis anlegen und absoluten Pfad ermitteln
-mkdir -p "$INSTALL_DIR" 2>/dev/null || $SUDO mkdir -p "$INSTALL_DIR"
+# Verzeichnis anlegen und absoluten Pfad ermitteln.
+# Braucht der Ordner Root-Rechte (z. B. /opt/...), gehört er danach dem ausführenden Benutzer,
+# sonst schlagen die folgenden mkdir-/cat-Befehle ohne sudo fehl.
+if ! mkdir -p "$INSTALL_DIR" 2>/dev/null; then
+    $SUDO mkdir -p "$INSTALL_DIR"
+    $SUDO chown "$(id -u):$(id -g)" "$INSTALL_DIR"
+fi
 INSTALL_DIR="$(cd "$INSTALL_DIR" && pwd)"
 
 # Falls link-apps.sh im ursprünglichen Ordner existiert, ins Zielverzeichnis kopieren
@@ -937,6 +948,20 @@ for f in .env docker-compose.yml; do
     fi
 done
 
+# Werte sicher für die Compose-.env quoten: Ohne ' -> einfache Anführungszeichen (alles wörtlich).
+# Enthält der Wert ein ', dann doppelte Anführungszeichen mit Escaping von \ " und $.
+env_quote() {
+    local v="$1"
+    if [[ "$v" != *"'"* ]]; then
+        printf "'%s'" "$v"
+    else
+        v="${v//\\/\\\\}"
+        v="${v//\"/\\\"}"
+        v="${v//\$/\\\$}"
+        printf '"%s"' "$v"
+    fi
+}
+
 # 6.1 .env-Datei generieren
 cat <<EOF > "$INSTALL_DIR/.env"
 # ==============================================================================
@@ -970,20 +995,20 @@ EOF
 
 if [ "$VPN_TYPE" = "wireguard" ]; then
 cat <<EOF >> "$INSTALL_DIR/.env"
-WIREGUARD_PRIVATE_KEY='${WIREGUARD_PRIVATE_KEY}'
+WIREGUARD_PRIVATE_KEY=$(env_quote "$WIREGUARD_PRIVATE_KEY")
 WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES}
 EOF
 if [ "$VPN_PROVIDER" = "custom" ]; then
 cat <<EOF >> "$INSTALL_DIR/.env"
 VPN_ENDPOINT_IP=${WG_ENDPOINT_IP}
 VPN_ENDPOINT_PORT=${WG_ENDPOINT_PORT}
-WIREGUARD_PUBLIC_KEY='${WG_PUBLIC_KEY}'
+WIREGUARD_PUBLIC_KEY=$(env_quote "$WG_PUBLIC_KEY")
 EOF
 fi
 else
 cat <<EOF >> "$INSTALL_DIR/.env"
-OPENVPN_USER='${OPENVPN_USER}'
-OPENVPN_PASSWORD='${OPENVPN_PASS}'
+OPENVPN_USER=$(env_quote "$OPENVPN_USER")
+OPENVPN_PASSWORD=$(env_quote "$OPENVPN_PASS")
 EOF
 fi
 
@@ -1296,10 +1321,7 @@ if [ "$DRY_RUN" = true ]; then
     echo -e "  ${GREEN}✓ TRaSH-Guides Verzeichnisstruktur (/data, /config) erfolgreich vorbereitet.${NC}"
     echo -e "  ${GREEN}✓ API-Keys für Prowlarr, Sonarr & Radarr vorkonfiguriert.${NC}"
     echo -e "${CYAN}==================================================================${NC}\n"
-    if [ "$IS_TEMP_DRY_RUN_DIR" = true ] && [ -d "$INSTALL_DIR" ]; then
-        cd "$ORIGINAL_DIR" 2>/dev/null || true
-        rm -rf "$INSTALL_DIR" 2>/dev/null || true
-    fi
+    cd "$ORIGINAL_DIR" 2>/dev/null || true
     exit 0
 fi
 
@@ -1318,6 +1340,17 @@ fi
 
 # Prüfe vorab auf Namenskonflikte mit bestehenden Containern
 CONFLICTING_CONTAINERS=$($DOCKER_BIN ps -a --format '{{.Names}}' 2>/dev/null | grep -E "^(gluetun|sonarr|radarr|prowlarr|jellyfin|seerr|jellyseerr|${SELECTED_DOWNLOADER})$" || true)
+
+# Berechtigungen an den Zielbenutzer (PUID/PGID) übergeben – unabhängig davon, ob jetzt gestartet wird.
+# Sonst gehören die Ordner bei 'sudo bash install.sh' root und die Container können nicht in /data schreiben.
+if [ "$(id -u)" -eq 0 ] || [ "$(stat -c '%u' "$INSTALL_DIR/data" 2>/dev/null)" != "$CURRENT_UID" ]; then
+    $SUDO chown -R "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/config" "$INSTALL_DIR/data" 2>/dev/null || true
+    $SUDO chown "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/.env" "$INSTALL_DIR/docker-compose.yml" 2>/dev/null || true
+fi
+# Seerr läuft im Container fest als Benutzer 'node' (UID/GID 1000) und ignoriert PUID/PGID
+if [ "$(stat -c '%u' "$INSTALL_DIR/config/seerr" 2>/dev/null)" != "1000" ]; then
+    chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || $SUDO chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || true
+fi
 
 START_NOW="J"
 if [ "$CLI_SKIP_START" = true ]; then
@@ -1352,17 +1385,13 @@ if [ "$START_NOW" != "n" ]; then
 fi
 
 if [[ "$START_NOW" =~ ^[jJyY]$ ]]; then
-    # Berechtigungen vor dem Containerstart an den Zielbenutzer übergeben
-    if [[ "$RUN_DOCKER_CMD" == *"sudo"* ]] || [ "$(id -u)" -eq 0 ]; then
-        $SUDO chown -R "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/config" "$INSTALL_DIR/data" 2>/dev/null || true
-        $SUDO chown "${CURRENT_UID}:${CURRENT_GID}" "$INSTALL_DIR/.env" "$INSTALL_DIR/docker-compose.yml" 2>/dev/null || true
-    fi
-    # Seerr läuft im Container fest als Benutzer 'node' (UID/GID 1000) und ignoriert PUID/PGID
-    if [ "$(stat -c '%u' "$INSTALL_DIR/config/seerr" 2>/dev/null)" != "1000" ]; then
-        chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || $SUDO chown -R 1000:1000 "$INSTALL_DIR/config/seerr" 2>/dev/null || true
-    fi
     echo -e "${CYAN}Starte Docker Stack via '$RUN_DOCKER_CMD up -d'...${NC}"
-    $RUN_DOCKER_CMD up -d
+    if ! $RUN_DOCKER_CMD up -d; then
+        echo -e "\n${RED}Fehler: Der Stack konnte nicht gestartet werden (siehe Meldungen oben).${NC}"
+        echo -e "Häufige Ursachen: Port bereits belegt (Ports in ${BOLD}$INSTALL_DIR/.env${NC} anpassen) oder fehlende Docker-Rechte."
+        echo -e "Danach erneut starten mit: ${BOLD}cd $INSTALL_DIR && $RUN_DOCKER_CMD up -d${NC}"
+        exit 1
+    fi
     echo -e "\n${GREEN}${BOLD}🎉 HERZLICHEN GLÜCKWUNSCH! DEIN STACK LÄUFT!${NC}\n"
 
     # --- 7.1 STATUS-CHECK (VPN-LEAK-TEST ODER DIREKT-MODUS) ---
