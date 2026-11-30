@@ -1608,6 +1608,8 @@ if [[ "$RUN_FRONTEND_GUIDE" =~ ^[jJyY]$ ]]; then
         echo -e "   • Hostname oder IP:      ${GREEN}${BOLD}gluetun${NC}"
         echo -e "   • Port:                  ${BOLD}7878${NC}"
         echo -e "   • API-Schlüssel:         ${GREEN}${BOLD}${RADARR_API_KEY}${NC}"
+        echo -e "   • Jetzt 'Verbindung testen' klicken, dann auswählen:"
+        echo -e "   • Qualitätsprofil:       z. B. HD-1080p (Pflichtfeld)"
         echo -e "   • Stammordner:           /data/media/movies\n"
 
         echo -e "📺 ${BOLD}Sonarr (Serien):${NC}"
@@ -1616,6 +1618,8 @@ if [[ "$RUN_FRONTEND_GUIDE" =~ ^[jJyY]$ ]]; then
         echo -e "   • Hostname oder IP:      ${GREEN}${BOLD}gluetun${NC}"
         echo -e "   • Port:                  ${BOLD}8989${NC}"
         echo -e "   • API-Schlüssel:         ${GREEN}${BOLD}${SONARR_API_KEY}${NC}"
+        echo -e "   • Jetzt 'Verbindung testen' klicken, dann auswählen:"
+        echo -e "   • Qualitätsprofil:       z. B. HD-1080p (Pflichtfeld)"
         echo -e "   • Stammordner:           /data/media/tv\n"
     else
         echo -e "🍿 ${BOLD}Radarr (Filme):${NC}"
@@ -1624,6 +1628,8 @@ if [[ "$RUN_FRONTEND_GUIDE" =~ ^[jJyY]$ ]]; then
         echo -e "   • Hostname oder IP:      ${GREEN}${BOLD}radarr${NC}"
         echo -e "   • Port:                  ${BOLD}7878${NC}"
         echo -e "   • API-Schlüssel:         ${GREEN}${BOLD}${RADARR_API_KEY}${NC}"
+        echo -e "   • Jetzt 'Verbindung testen' klicken, dann auswählen:"
+        echo -e "   • Qualitätsprofil:       z. B. HD-1080p (Pflichtfeld)"
         echo -e "   • Stammordner:           /data/media/movies\n"
 
         echo -e "📺 ${BOLD}Sonarr (Serien):${NC}"
@@ -1632,9 +1638,11 @@ if [[ "$RUN_FRONTEND_GUIDE" =~ ^[jJyY]$ ]]; then
         echo -e "   • Hostname oder IP:      ${GREEN}${BOLD}sonarr${NC}"
         echo -e "   • Port:                  ${BOLD}8989${NC}"
         echo -e "   • API-Schlüssel:         ${GREEN}${BOLD}${SONARR_API_KEY}${NC}"
+        echo -e "   • Jetzt 'Verbindung testen' klicken, dann auswählen:"
+        echo -e "   • Qualitätsprofil:       z. B. HD-1080p (Pflichtfeld)"
         echo -e "   • Stammordner:           /data/media/tv\n"
     fi
 
-    echo -e "${GREEN}✓ Klicke bei beiden Servern auf 'Verbindung testen' und anschließend auf 'Speichern'.${NC}"
+    echo -e "${GREEN}✓ Sind Qualitätsprofil und Stammordner gewählt, klicke bei beiden Servern auf 'Speichern'.${NC}"
     echo -e "${GREEN}${BOLD}🎉 Fertig! Dein gesamter Medien- und Download-Workflow ist nun zu 100% startklar!${NC}\n"
 fi
