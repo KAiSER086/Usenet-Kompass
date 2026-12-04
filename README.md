@@ -178,4 +178,4 @@ Wenn dir das Projekt hilft, freue ich mich über einen Stern auf GitHub.
 
 ###### Rechtlicher Hinweis
 
-<sub>Dieses Projekt beschreibt Einrichtung und Betrieb frei verfügbarer Software (Docker, SABnzbd, NZBGet, Sonarr, Radarr, Prowlarr, Jellyfin, Seerr, Gluetun, Tailscale). Das Usenet sowie Provider, Indexer und die genannte Software sind legal. Ob ein konkreter Download zulässig ist, hängt vom Inhalt ab: Urheberrechtlich geschützte Werke dürfen nur mit Erlaubnis der Rechteinhaber oder im Rahmen gesetzlicher Ausnahmen genutzt werden; die Privatkopie (§ 53 UrhG) ist ausgeschlossen, wenn die Vorlage offensichtlich rechtswidrig hergestellt oder öffentlich zugänglich gemacht wurde. Ein geringes Entdeckungsrisiko ändert daran nichts. Für die Nutzung bist du selbst verantwortlich. Dieser Guide ist keine Rechtsberatung; Angaben ohne Gewähr.</sub>
+<sub>Dieser Guide beschreibt legale Software. Für die heruntergeladenen Inhalte und die Einhaltung des Urheberrechts bist du selbst verantwortlich. Keine Rechtsberatung, Angaben ohne Gewähr.</sub>
