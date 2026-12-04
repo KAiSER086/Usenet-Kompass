@@ -34,16 +34,9 @@ Obwohl sowohl Usenet als auch Torrent (BitTorrent) zum Austausch von Dateien gen
 
 ### Rechtlicher Rahmen in Deutschland
 
-Technik und Rechtslage sind zwei verschiedene Fragen – beides sollte man auseinanderhalten:
-
-* **Was die Technik ändert:**
-  * **Torrent:** Herunterladen und gleichzeitiges Hochladen (**Filesharing**) sind untrennbar verknüpft. Die IP-Adressen im P2P-Schwarm sind öffentlich sichtbar und werden von spezialisierten Kanzleien für Abmahnungen erfasst – rechtlich geht es dabei meist um das öffentliche Zugänglichmachen (Upload).
-  * **Usenet:** Du lädst ausschließlich vom Server deines Providers herunter (reiner Client-Server-Traffic). Deine IP-Adresse ist für Dritte nicht sichtbar und die Verbindung ist TLS-verschlüsselt. Massenabmahnungen gegen reine Downloader wie bei Torrents sind daher aus dem Usenet nicht bekannt.
-* **Was die Technik nicht ändert:**
-  * Das Usenet selbst ist legal, ebenso Provider, Indexer und die hier gezeigte Software. Ob ein konkreter Download erlaubt ist, hängt aber allein vom Inhalt ab: Die Privatkopie nach § 53 UrhG ist ausgeschlossen, wenn die Vorlage offensichtlich rechtswidrig hergestellt oder öffentlich zugänglich gemacht wurde. Ein geringes Entdeckungsrisiko ist keine Erlaubnis.
-  * Dein Provider kennt deine Identität (Zahlungsdaten) und deine IP-Adresse.
-
-> Dieser Guide beschreibt die Technik. Was du damit herunterlädst, liegt in deiner Verantwortung (siehe [Rechtlicher Hinweis](../README.md#rechtlicher-hinweis)).
+* **Torrent:** Beim Herunterladen lädst du gleichzeitig hoch. Deine IP ist im Schwarm öffentlich sichtbar – darauf beruhen die bekannten Abmahnungen.
+* **Usenet:** Du lädst nur vom Server deines Providers. Deine IP sieht außer dem Provider niemand, Massenabmahnungen wie bei Torrents sind daher nicht bekannt.
+* **Aber:** Ob ein Download erlaubt ist, hängt vom Inhalt ab, nicht von der Technik. Das Usenet und die Software sind legal – urheberrechtlich geschützte Inhalte aus offensichtlich illegaler Quelle sind es auch hier nicht (§ 53 UrhG).
 
 ### Brauche ich für das Usenet ein VPN? (SSL/TLS vs. VPN)
 
